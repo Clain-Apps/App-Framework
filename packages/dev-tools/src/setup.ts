@@ -61,27 +61,19 @@ export function renderDeployCaller(input: {
 }): string {
   const workflowFile = input.workflowRef.startsWith("deploy-static-v") ? "deploy-static.yml" : "deploy.yml";
   const uses = `${input.repository}/.github/workflows/${workflowFile}@${input.workflowRef}`;
-  const withLines = [
-    "      vps_host: \"${{ vars.VPS_HOST }}\"",
-    "      vps_user: \"${{ vars.VPS_USER }}\"",
-    "      deploy_root: \"${{ vars.DEPLOY_ROOT }}\"",
-  ];
+  const withLines: string[] = [];
   if (!input.workflowRef.startsWith("deploy-static-v")) {
     const profile = workflowProfile(input.profile);
     if (profile === undefined) throw new Error(`Profile "${input.profile}" has no workflow mapping.`);
-    withLines.splice(0, 0, `      profile: ${profile}`);
+    withLines.push(`      profile: ${profile}`);
     if (input.deploy.appName !== undefined) {
       withLines.push(`      app_name: ${yamlQuote(input.deploy.appName)}`);
     }
-    if (input.deploy.allowRoot === true) withLines.push("      allow_root: true");
     if (input.deploy.systemdUnit !== undefined) {
       withLines.push(`      systemd_unit: ${yamlQuote(input.deploy.systemdUnit)}`);
     }
     if (input.deploy.healthcheckUrl !== undefined) {
       withLines.push(`      healthcheck_url: ${yamlQuote(input.deploy.healthcheckUrl)}`);
-    }
-    if (input.deploy.healthcheckTimeout !== undefined) {
-      withLines.push(`      healthcheck_timeout: ${yamlQuote(input.deploy.healthcheckTimeout)}`);
     }
   }
   withLines.push(
@@ -112,7 +104,6 @@ export function renderDeployCaller(input: {
     ...withLines,
     "    secrets:",
     "      VPS_SSH_KEY: \"${{ secrets.VPS_SSH_KEY }}\"",
-    "      VPS_KNOWN_HOSTS: \"${{ secrets.VPS_KNOWN_HOSTS }}\"",
     "",
   ].join("\n");
 }

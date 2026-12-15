@@ -5,8 +5,8 @@ import { pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
 import { parse } from "yaml";
 import { loadCapabilityManifest, readSourceCommit } from "../src/capabilities.js";
-import { packageSetupStatus, renderDeployCaller, runSetup } from "../src/setup.js";
 import { runSetupCli } from "../src/setup-cli.js";
+import { packageSetupStatus, renderDeployCaller, runSetup } from "../src/setup.js";
 import { syncCursorStandards } from "../src/standards.js";
 
 const root = path.resolve(import.meta.dirname, "../../..");
@@ -290,7 +290,7 @@ describe("framework-setup", () => {
       jobs: {
         deploy: {
           uses: string;
-          with: { install_command: string; vps_host: string; vps_user: string; deploy_root: string };
+          with: { install_command: string };
           secrets: Record<string, string>;
         };
       };
@@ -299,15 +299,12 @@ describe("framework-setup", () => {
       "Clain-Apps/App-Framework/.github/workflows/deploy-static.yml@deploy-static-v1",
     );
     expect(parsed.jobs.deploy.with.install_command).toBe('echo "hi"');
-    expect(parsed.jobs.deploy.with.vps_host).toBe("${{ vars.VPS_HOST }}");
-    expect(parsed.jobs.deploy.with.vps_user).toBe("${{ vars.VPS_USER }}");
-    expect(parsed.jobs.deploy.with.deploy_root).toBe("${{ vars.DEPLOY_ROOT }}");
+    expect(parsed.jobs.deploy.with).not.toHaveProperty("vps_host");
     expect(parsed.jobs.deploy.secrets).toEqual({
       VPS_SSH_KEY: "${{ secrets.VPS_SSH_KEY }}",
-      VPS_KNOWN_HOSTS: "${{ secrets.VPS_KNOWN_HOSTS }}",
     });
-    expect(rendered).not.toContain("secrets.VPS_HOST");
-    expect(rendered).not.toContain("secrets.VPS_USER");
+    expect(rendered).not.toContain("VPS_KNOWN_HOSTS");
+    expect(rendered).not.toContain("vars.VPS_HOST");
 
     const { manifest } = loadCapabilityManifest();
     const ui = manifest.capabilities.find((capability) => capability.id === "ui");

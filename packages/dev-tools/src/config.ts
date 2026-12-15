@@ -23,10 +23,8 @@ export type DeploySettings = {
   outputDirectory: string;
   entryFile: string;
   appName?: string;
-  allowRoot?: boolean;
   systemdUnit?: string;
   healthcheckUrl?: string;
-  healthcheckTimeout?: string;
 };
 
 export type ConsumerConfig = {
@@ -250,7 +248,7 @@ export function validateDeploySelection(
   if (!isSingleLineCommand(config.deploy.installCommand)) errors.push("deploy.installCommand must be one line.");
   if (!isSingleLineCommand(config.deploy.buildCommand)) errors.push("deploy.buildCommand must be one line.");
   if (config.deploy.appName !== undefined && !isAppName(config.deploy.appName)) {
-    errors.push("deploy.appName must be one safe path segment and cannot be a reserved directory.");
+    errors.push("deploy.appName must be one safe path segment.");
   }
   if (profile === "node" || profile === "next-standalone") {
     if (config.deploy.systemdUnit === undefined || !isSystemdUnit(config.deploy.systemdUnit)) {
@@ -262,12 +260,6 @@ export function validateDeploySelection(
   } else {
     if (config.deploy.systemdUnit !== undefined) errors.push("deploy.systemdUnit is only used by server profiles.");
     if (config.deploy.healthcheckUrl !== undefined) errors.push("deploy.healthcheckUrl is only used by server profiles.");
-    if (config.deploy.healthcheckTimeout !== undefined) {
-      errors.push("deploy.healthcheckTimeout is only used by server profiles.");
-    }
-  }
-  if (config.deploy.healthcheckTimeout !== undefined && !isHealthcheckTimeout(config.deploy.healthcheckTimeout)) {
-    errors.push("deploy.healthcheckTimeout must be seconds.");
   }
   return errors;
 }
@@ -339,9 +331,11 @@ function parseDeploy(value: unknown, errors: string[]): DeploySettings | undefin
     return undefined;
   }
   const required = ["nodeVersionFile", "installCommand", "buildCommand", "outputDirectory", "entryFile"] as const;
-  const optional = ["appName", "systemdUnit", "healthcheckUrl", "healthcheckTimeout"] as const;
+  const optional = ["appName", "systemdUnit", "healthcheckUrl"] as const;
   for (const key of Object.keys(value)) {
-    if (![...required, ...optional, "allowRoot"].includes(key)) errors.push(`deploy.${key} is not a deploy setting.`);
+    if (![...required, ...optional].includes(key as (typeof required)[number] | (typeof optional)[number])) {
+      errors.push(`deploy.${key} is not a deploy setting.`);
+    }
   }
   const settings: Partial<DeploySettings> = {};
   for (const key of required) {
@@ -354,10 +348,6 @@ function parseDeploy(value: unknown, errors: string[]): DeploySettings | undefin
     if (entry === undefined) continue;
     if (typeof entry !== "string") errors.push(`deploy.${key} must be a string.`);
     else settings[key] = entry;
-  }
-  if (value.allowRoot !== undefined) {
-    if (typeof value.allowRoot !== "boolean") errors.push("deploy.allowRoot must be a boolean.");
-    else settings.allowRoot = value.allowRoot;
   }
   if (required.some((key) => typeof settings[key] !== "string")) return undefined;
   return settings as DeploySettings;
@@ -387,10 +377,6 @@ function isSystemdUnit(value: string): boolean {
 
 function isHealthcheckUrl(value: string): boolean {
   return /^https?:\/\/[A-Za-z0-9._~:/%?#@=-]+$/.test(value);
-}
-
-function isHealthcheckTimeout(value: string): boolean {
-  return /^[1-9][0-9]{0,2}$/.test(value);
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

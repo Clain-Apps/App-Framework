@@ -60,7 +60,7 @@ A Node.js server application, for example AppHub deployed as `allapps`, uses:
 }
 ```
 
-`workflowRef` is `main`, `deploy-vN` (for example `deploy-v1`), or a frozen static pin `deploy-static-vN`. `deploy` paths are relative. Install and build commands are single lines. `appName` is optional; empty uses the GitHub repository name. Server profiles require `systemdUnit` and `healthcheckUrl`. `allowRoot` defaults to false. A container profile is not implemented.
+`workflowRef` is `main`, `deploy-vN` (for example `deploy-v1`), or a frozen static pin `deploy-static-vN`. `deploy` paths are relative. Install and build commands are single lines. `appName` is optional; empty uses the GitHub repository name. Server profiles require `systemdUnit` and `healthcheckUrl`. A container profile is not implemented.
 
 Selecting a profile and deploy settings does not write a GitHub Actions caller. Run `framework deploy enable --dry-run` after the configuration is valid.
 
@@ -235,23 +235,11 @@ The workflow runs only when called. It checks out the caller repository, runs th
 
 `app-name` comes from the `app_name` input, or from the calling repository when that input is empty. Each application owns one folder under `/all-apps` and the workflow writes nowhere else. A `data/` folder inside the application folder is kept between deploys; put uploaded files and other runtime data there. `.git`, `.github`, and `.env` files are never uploaded. Static profiles also skip `node_modules`.
 
-It refuses to deploy `Clain-Apps/App-Template` and `Clain-Apps/App-Framework`, and refuses a root SSH account unless `allow_root` is true.
+It refuses to deploy `Clain-Apps/App-Template` and `Clain-Apps/App-Framework`.
 
-Server profiles restart the configured systemd unit after the sync and curl `healthcheck_url` on the VPS. A failed health check fails the run; read `journalctl -u <unit>` on the server. Settings an application needs at runtime go in its systemd unit as `Environment=` lines. Caddy and other host routing stay in the application or host repository. The deploy account needs write access to `/all-apps`.
+Server profiles restart the configured systemd unit after the sync and curl `healthcheck_url` on the VPS. A failed health check fails the run; read `journalctl -u <unit>` on the server. Runtime settings go in the systemd unit as `Environment=` lines. Caddy stays outside this workflow.
 
-### Organisation variables and secrets
-
-Set these on the Clain-Apps organisation and grant them to application repositories. The called workflow reads the caller's inputs and secrets. It does not read organisation settings itself.
-
-| Name | Kind | Value |
-| --- | --- | --- |
-| `VPS_HOST` | Variable | SSH hostname |
-| `VPS_USER` | Variable | Deploy account. Non-root unless `allow_root` is true. |
-| `DEPLOY_ROOT` | Variable | `/all-apps` |
-| `VPS_SSH_KEY` | Secret | Private key for that account |
-| `VPS_KNOWN_HOSTS` | Secret | `known_hosts` line for `VPS_HOST`, used with `StrictHostKeyChecking=yes` |
-
-Product secrets stay with the application. These five values are the shared deploy connection. Do not introduce `FLOWVPS_*` names.
+Host `195.114.14.111`, user `deploy`, and path `/all-apps` are hard-coded in the shared workflow. The only organisation secret is `VPS_SSH_KEY` (the private key for `deploy`). Grant it to application repositories. Do not introduce `FLOWVPS_*` names.
 
 The install and build commands are the application's. An npm application, including AppHub, passes `npm ci` and its own build script. It does not migrate to pnpm. The workflow installs pnpm only when `pnpm-lock.yaml` or a `pnpm@` package manager is present, and it caches npm when `package-lock.json` is present. A pnpm example for the static Next.js export profile is `.nvmrc`, `pnpm install --frozen-lockfile`, `pnpm check`, `out`, and `index.html`. The Next.js standalone profile is `.nvmrc`, `pnpm install --frozen-lockfile`, `pnpm build`, `.next/standalone`, and `server.js`, plus a systemd unit and health-check URL. An npm standalone caller uses `npm ci`, `npm run build`, `.next/standalone`, and `server.js`.
 
@@ -276,9 +264,6 @@ jobs:
     uses: Clain-Apps/App-Framework/.github/workflows/deploy.yml@main
     with:
       profile: static
-      vps_host: "${{ vars.VPS_HOST }}"
-      vps_user: "${{ vars.VPS_USER }}"
-      deploy_root: "${{ vars.DEPLOY_ROOT }}"
       node_version_file: ".nvmrc"
       install_command: "pnpm install --frozen-lockfile"
       build_command: "pnpm check"
@@ -286,10 +271,9 @@ jobs:
       entry_file: "index.html"
     secrets:
       VPS_SSH_KEY: "${{ secrets.VPS_SSH_KEY }}"
-      VPS_KNOWN_HOSTS: "${{ secrets.VPS_KNOWN_HOSTS }}"
 ```
 
-Pass those two secrets by name. Do not use `secrets: inherit`. The caller and the called workflow both request `contents: read`.
+Pass `VPS_SSH_KEY` by name. Do not use `secrets: inherit`. The caller and the called workflow both request `contents: read`.
 
 To pin a release, set `workflowRef` to `deploy-v1` and run `framework deploy enable`. Existing static callers can keep `deploy-static.yml@deploy-static-v1` until they migrate; that tag is not moved.
 
@@ -298,7 +282,7 @@ To pin a release, set `workflowRef` to `deploy-v1` and run `framework deploy ena
 This is the integration contract for [Clain-Apps/App-Template](https://github.com/Clain-Apps/App-Template).
 
 1. Commit the `framework.config.json` in "Select capabilities". Generated static-web applications include `profile`, `workflowRef`, and `deploy`. Existing applications can start from the adoption file, with no deploy profile.
-2. Keep the landing page and the starter's own configuration values. Use the Clain-Apps organisation variables `VPS_HOST`, `VPS_USER`, and `DEPLOY_ROOT`, and the organisation secrets `VPS_SSH_KEY` and `VPS_KNOWN_HOSTS`.
+2. Keep the landing page and the starter's own configuration values. Use the Clain-Apps organisation secret `VPS_SSH_KEY`.
 3. After `@app-framework/dev-tools` is on the registry, add it as a dev dependency. `npm exec --yes --package=@app-framework/dev-tools -- framework adopt` does that for an existing application and updates the lockfile. Commit `framework.config.json`, `.cursor/rules/framework`, and `.cursor/framework-standards.json`. `pnpm framework:setup` applies that configuration again and does not edit dependency versions. Write the managed deploy caller with `framework deploy enable` in a separate change.
 4. After `@app-framework/app-config` and `@app-framework/ui` are marked `available`, `framework adopt` installs them. Load UI from a client component as shown above. Call `loadPublicConfig` from browser code. Commit the lockfile.
 5. Replace a copied deploy workflow with `framework deploy enable --dry-run`, then `--approve-switch` after reviewing the conflict report. Keep the managed caller. Link to `REUSABLE_PATTERNS_CATALOGUE.md` in this repository. Do not copy the catalogue or the workflow implementation.
@@ -312,6 +296,6 @@ Generated applications inherit that caller and that config. They pin their own p
 - The release workflow cannot open its version pull request until GitHub Actions is allowed to create pull requests. Run [41934391833](https://github.com/Clain-Apps/App-Framework/actions/runs/41934391833) failed with `GitHub Actions is not permitted to create or approve pull requests`. The workflow already requests `pull-requests: write`. Enable the checkbox under Settings → Actions → General → Workflow permissions, on the repository and on the organisation if the organisation overrides it.
 - `deploy-v1` is not a git tag yet. `node scripts/verify-deploy-tag.mjs` prints the commands and does not create one. Do not move `deploy-static-v1`. Neither tag is created by editing the workflow file locally. GitHub can resolve a caller only after `.github/workflows/deploy.yml` is on the default branch.
 - For a private repository, GitHub Actions access must allow repositories in `Clain-Apps` to call workflows from this repository. That setting is in the repository's Actions settings.
-- The Clain-Apps organisation variables `VPS_HOST`, `VPS_USER`, and `DEPLOY_ROOT` (`/all-apps`), and the secrets `VPS_SSH_KEY` and `VPS_KNOWN_HOSTS`, have to exist and be granted to application repositories. This repository does not create them. If the Flow VPS account is root, set `VPS_USER` to `root` and pass `allow_root: true`; non-root remains the default.
-- The deploy account must be able to write to `/all-apps`. Server profiles also need passwordless `systemctl restart` for that unit, `curl` on the host, and a health-check URL reachable from the VPS.
+- The organisation secret `VPS_SSH_KEY` must exist and be granted to application repositories.
+- The `deploy` account must be able to write to `/all-apps`. Server profiles also need passwordless `systemctl restart` for that unit.
 - There is no container profile. Caddy configuration stays outside App-Framework.

@@ -122,7 +122,7 @@
       "location": ".github/workflows/deploy.yml",
       "type": "standard",
       "version": "deploy-v1",
-      "dependencies": ["vars.VPS_HOST", "vars.VPS_USER", "vars.DEPLOY_ROOT", "VPS_SSH_KEY", "VPS_KNOWN_HOSTS"],
+      "dependencies": ["VPS_SSH_KEY"],
       "configurationSchema": {
         "type": "object",
         "required": ["workflowRef", "deploy"],
@@ -141,17 +141,15 @@
               "outputDirectory": { "type": "string" },
               "entryFile": { "type": "string" },
               "appName": { "type": "string" },
-              "allowRoot": { "type": "boolean" },
               "systemdUnit": { "type": "string" },
-              "healthcheckUrl": { "type": "string" },
-              "healthcheckTimeout": { "type": "string" }
+              "healthcheckUrl": { "type": "string" }
             },
             "additionalProperties": false
           }
         },
         "additionalProperties": false
       },
-      "integration": "A caller uses workflow_call on Clain-Apps/App-Framework/.github/workflows/deploy.yml@deploy-v1 or @main. It passes vars.VPS_HOST, vars.VPS_USER, and vars.DEPLOY_ROOT, plus secrets VPS_SSH_KEY and VPS_KNOWN_HOSTS. deploy-static.yml@main is a static compatibility wrapper. The frozen tag deploy-static-v1 is not moved. framework deploy enable writes the caller; adopt does not.",
+      "integration": "A caller uses workflow_call on Clain-Apps/App-Framework/.github/workflows/deploy.yml@main. Host, user, and /all-apps are fixed in that workflow. The only secret is VPS_SSH_KEY. framework deploy enable writes the caller; adopt does not.",
       "compatibility": {
         "node": ">=22",
         "profiles": ["static-web", "node-server", "next-standalone"],

@@ -240,14 +240,14 @@ Use is **core** when every application of that kind should consider it, and **op
 
 ### Application deployment
 
-- Purpose: Build the caller and sync its output into `<deploy_root>/<app-name>/`, keeping that folder's `data/`. Profiles are `static`, `node`, and `next-standalone`. Server profiles restart a systemd unit and curl a health-check URL on the VPS. `app-name` may be set independently of the GitHub repository. Clain-Apps passes `deploy_root` as `/all-apps` through `DEPLOY_ROOT`. Root SSH is refused unless `allow_root` is set.
+- Purpose: Build the caller and sync its output into `/all-apps/<app-name>/`, keeping that folder's `data/`. Profiles are `static`, `node`, and `next-standalone`. Server profiles restart a systemd unit and curl a health-check URL. Host, user, and path are hard-coded.
 - Category: standard
 - Location: `.github/workflows/deploy.yml`, called as `Clain-Apps/App-Framework/.github/workflows/deploy.yml@deploy-v1` or `@main`. `.github/workflows/deploy-static.yml@main` is a static compatibility wrapper. The frozen tag `deploy-static-v1` is not moved.
 - Status: implemented
 - Use: core
 - Priority: now
 - Adoption: Configure a deploy profile in `framework.config.json`, then run `framework deploy enable --dry-run`. Adopt and setup never write a caller. An existing legacy workflow is archived to `.github/workflow-archive/` only with `--approve-switch`. Production callers pin `@deploy-v1`. A `main` ref follows the protected default branch. Existing `deploy-static.yml` callers can keep that wrapper at `@main` or move to `deploy.yml`.
-- Dependencies: organisation variables `VPS_HOST`, `VPS_USER`, and `DEPLOY_ROOT` (`/all-apps`), organisation secrets `VPS_SSH_KEY` and `VPS_KNOWN_HOSTS`, plus the caller's build profile. Server profiles also need a systemd unit and a health-check URL. Caddy and host routing stay outside this workflow. The deploy account needs write access to `/all-apps`.
+- Dependencies: organisation secret `VPS_SSH_KEY`, plus the caller's build profile. Server profiles also need a systemd unit and a health-check URL. Caddy stays outside this workflow.
 
 ### Package release
 
@@ -273,13 +273,13 @@ Use is **core** when every application of that kind should consider it, and **op
 
 ### Secrets and deploy access
 
-- Purpose: Organisation deploy connection details. `VPS_HOST`, `VPS_USER`, and `DEPLOY_ROOT` are organisation variables. `VPS_SSH_KEY` and `VPS_KNOWN_HOSTS` are organisation secrets. Non-root is the default. An explicitly configured root account is allowed only when `allow_root` is true. Rotation and other secret classes are outside this workflow.
+- Purpose: Organisation deploy connection. Host, user, and `/all-apps` are fixed in the shared workflow. The only organisation secret is `VPS_SSH_KEY`.
 - Category: standard
 - Location: the secret contract in `docs/consumer-contract.md`
 - Status: proposed
 - Use: core
 - Priority: now
-- Adoption: In the Clain-Apps organisation, set variables `VPS_HOST`, `VPS_USER`, and `DEPLOY_ROOT` (`/all-apps`), and secrets `VPS_SSH_KEY` and `VPS_KNOWN_HOSTS`. Grant them to application repositories. Do not commit those values.
+- Adoption: In the Clain-Apps organisation, set secret `VPS_SSH_KEY` and grant it to application repositories. Do not commit that key.
 - Dependencies: Application deployment
 
 ### Git practices

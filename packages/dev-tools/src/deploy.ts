@@ -123,7 +123,7 @@ function looksLikeDeployWorkflow(name: string, text: string): boolean {
   if (/deploy/i.test(name)) return true;
   if (text.includes("App-Framework/.github/workflows/deploy")) return true;
   if (text.includes("deploy-static.yml")) return true;
-  if (text.includes("vars.DEPLOY_ROOT") && text.includes("rsync")) return true;
+  if (text.includes("App-Framework/.github/workflows/deploy") && text.includes("VPS_SSH_KEY")) return true;
   return false;
 }
 

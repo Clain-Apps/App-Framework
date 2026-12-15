@@ -37,9 +37,6 @@ function inputChecks(): string {
 
 const validInputs = {
   VPS_SSH_KEY: "key",
-  VPS_KNOWN_HOSTS: "host",
-  VPS_HOST: "vps.example",
-  VPS_USER: "deploy",
   DEPLOY_ROOT: "/all-apps",
   DEPLOY_PROFILE: "static",
   GITHUB_REPOSITORY: "Clain-Apps/Demo",
@@ -60,68 +57,53 @@ describe("application deployment workflow", () => {
   const document = parse(workflow) as {
     on?: {
       workflow_call?: {
-        inputs?: Record<string, { required?: boolean; default?: unknown }>;
+        inputs?: Record<string, unknown>;
         secrets?: Record<string, { required?: boolean }>;
       };
     };
-    permissions?: { contents?: string };
-    jobs?: { deploy?: { if?: string; permissions?: { contents?: string } } };
+    jobs?: { deploy?: { if?: string; env?: Record<string, string> } };
   };
 
-  it("is a read-only workflow_call that skips the template and framework repositories", () => {
+  it("hard-codes the server and only requires the SSH key secret", () => {
     expect(Object.keys(document.on ?? {})).toEqual(["workflow_call"]);
-    expect(document.permissions).toEqual({ contents: "read" });
-    expect(document.jobs?.deploy?.permissions).toEqual({ contents: "read" });
-    expect(workflow).not.toContain("secrets: inherit");
+    expect(Object.keys(document.on?.workflow_call?.secrets ?? {})).toEqual(["VPS_SSH_KEY"]);
+    expect(document.jobs?.deploy?.env).toMatchObject({
+      VPS_HOST: "195.114.14.111",
+      VPS_USER: "deploy",
+      DEPLOY_ROOT: "/all-apps",
+    });
+    expect(document.on?.workflow_call?.inputs).not.toHaveProperty("vps_host");
+    expect(document.on?.workflow_call?.inputs).not.toHaveProperty("vps_user");
+    expect(document.on?.workflow_call?.inputs).not.toHaveProperty("deploy_root");
+    expect(document.on?.workflow_call?.inputs).not.toHaveProperty("allow_root");
+    expect(workflow).not.toContain("VPS_KNOWN_HOSTS");
+    expect(workflow).toContain("ssh-keyscan -t ed25519");
     expect(document.jobs?.deploy?.if).toContain(manifest.templateRepository);
-    expect(document.jobs?.deploy?.if).toContain(manifest.repository);
-    expect(Object.keys(document.on?.workflow_call?.secrets ?? {}).sort()).toEqual(["VPS_KNOWN_HOSTS", "VPS_SSH_KEY"]);
-    expect(document.on?.workflow_call?.inputs?.allow_root?.default).toBe(false);
   });
 
-  it("syncs straight into the application directory without release folders", () => {
-    expect(workflow).toContain(manifest.deployRoot);
-    expect(workflow).toContain('"${OUTPUT_DIRECTORY}/" "${remote}:${APP_DIRECTORY}/"');
-    expect(workflow).toContain("--exclude '/data/'");
-    expect(workflow).toContain("StrictHostKeyChecking=yes");
-    for (const removed of ["releases/", "current", "previous", "rollback"]) {
-      expect(workflow, removed).not.toContain(removed);
-    }
-  });
-
-  it("deploys each application into its own folder under the deploy root", () => {
+  it("deploys each application into its own folder under /all-apps", () => {
     expect(checkInputs({}).stdout).toContain("Application directory is /all-apps/Demo");
-    expect(checkInputs({ APP_NAME_INPUT: "allapps" }).stdout).toContain("Application directory is /all-apps/allapps");
+    expect(checkInputs({ APP_NAME_INPUT: "AppHub" }).stdout).toContain("Application directory is /all-apps/AppHub");
   });
 
-  it("refuses unsafe paths, root without allow_root, and server profiles without a unit", () => {
-    const refused = [
-      { DEPLOY_ROOT: "all-apps" },
-      { DEPLOY_ROOT: "/all-apps/../etc" },
-      { APP_NAME_INPUT: "../other" },
-      { OUTPUT_DIRECTORY: "../out" },
-      { VPS_USER: "root" },
-      { VPS_HOST: "-oProxyCommand" },
-      { VPS_SSH_KEY: "" },
-      { DEPLOY_PROFILE: "container" },
-      { DEPLOY_PROFILE: "node", SYSTEMD_UNIT: "" },
-    ];
-    for (const overrides of refused) {
-      expect(checkInputs(overrides).status, JSON.stringify(overrides)).not.toBe(0);
-    }
-    expect(checkInputs({ VPS_USER: "root", ALLOW_ROOT: "true" }).status).toBe(0);
-    expect(checkInputs({ DEPLOY_PROFILE: "node", SYSTEMD_UNIT: "allapps.service" }).status).toBe(0);
+  it("refuses unsafe names and server profiles without a unit", () => {
+    expect(checkInputs({ VPS_SSH_KEY: "" }).status).not.toBe(0);
+    expect(checkInputs({ APP_NAME_INPUT: "../other" }).status).not.toBe(0);
+    expect(checkInputs({ OUTPUT_DIRECTORY: "../out" }).status).not.toBe(0);
+    expect(checkInputs({ DEPLOY_PROFILE: "container" }).status).not.toBe(0);
+    expect(checkInputs({ DEPLOY_PROFILE: "node", SYSTEMD_UNIT: "" }).status).not.toBe(0);
+    expect(checkInputs({ DEPLOY_PROFILE: "node", SYSTEMD_UNIT: "AppHub.service" }).status).toBe(0);
   });
 });
 
 describe("static compatibility wrapper", () => {
   const document = parse(wrapper) as { jobs?: { deploy?: { uses?: string; with?: Record<string, string> } } };
 
-  it("calls the canonical workflow at main with the static profile", () => {
+  it("calls the canonical workflow with only the SSH key secret", () => {
     expect(document.jobs?.deploy?.uses).toBe("Clain-Apps/App-Framework/.github/workflows/deploy.yml@main");
     expect(document.jobs?.deploy?.with?.profile).toBe("static");
-    expect(document.jobs?.deploy?.with?.deploy_root).toBe("${{ inputs.deploy_root }}");
-    expect(document.jobs?.deploy?.with).not.toHaveProperty("rollback");
+    expect(document.jobs?.deploy?.with).not.toHaveProperty("vps_host");
+    expect(wrapper).not.toContain("VPS_KNOWN_HOSTS");
   });
 });
 

@@ -1,9 +1,8 @@
 # Shared deploy for every Clain-Apps application.
 # Callers: Clain-Apps/App-Framework/.github/workflows/deploy.yml@main
-# Builds the caller repository and syncs output_directory into <deploy_root>/<app-name>/.
-# Clain-Apps sets DEPLOY_ROOT to /all-apps. Empty app_name uses the repository name.
-# A data/ folder inside the application directory is kept between deploys.
-# Caddy and other host routing stay outside this workflow.
+# Builds the caller and syncs output_directory into /all-apps/<app-name>/.
+# Empty app_name uses the repository name. A data/ folder is kept between deploys.
+# The only secret is VPS_SSH_KEY. Host, user, and path are fixed below.
 name: Deploy application
 
 on:
@@ -13,38 +12,21 @@ on:
         description: static, node, or next-standalone
         required: true
         type: string
-      vps_host:
-        description: SSH hostname for the deploy account
-        required: true
-        type: string
-      vps_user:
-        description: SSH account. Non-root unless allow_root is true.
-        required: true
-        type: string
-      deploy_root:
-        description: Absolute parent directory. Clain-Apps uses /all-apps.
-        required: true
-        type: string
       app_name:
-        description: Directory name under deploy_root. Defaults to the repository name.
+        description: Folder name under /all-apps. Defaults to the repository name.
         required: false
         type: string
         default: ""
-      allow_root:
-        description: Permit an explicitly configured root SSH account
-        required: false
-        type: boolean
-        default: false
       node_version_file:
         description: Relative Node.js version file in the caller repository
         required: true
         type: string
       install_command:
-        description: Single-line install command fixed in the caller workflow
+        description: Single-line install command
         required: true
         type: string
       build_command:
-        description: Single-line command that writes output_directory
+        description: Single-line build command that writes output_directory
         required: true
         type: string
       output_directory:
@@ -56,7 +38,7 @@ on:
         required: true
         type: string
       systemd_unit:
-        description: systemd unit restarted for node and next-standalone profiles
+        description: systemd unit restarted for node and next-standalone
         required: false
         type: string
         default: ""
@@ -65,15 +47,8 @@ on:
         required: false
         type: string
         default: ""
-      healthcheck_timeout:
-        description: curl max-time in seconds
-        required: false
-        type: string
-        default: "20"
     secrets:
       VPS_SSH_KEY:
-        required: true
-      VPS_KNOWN_HOSTS:
         required: true
 
 permissions:
@@ -91,19 +66,16 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
-      VPS_HOST: ${{ inputs.vps_host }}
-      VPS_USER: ${{ inputs.vps_user }}
-      DEPLOY_ROOT: ${{ inputs.deploy_root }}
+      VPS_HOST: "195.114.14.111"
+      VPS_USER: "deploy"
+      DEPLOY_ROOT: "/all-apps"
       APP_NAME_INPUT: ${{ inputs.app_name }}
-      ALLOW_ROOT: ${{ inputs.allow_root }}
       DEPLOY_PROFILE: ${{ inputs.profile }}
       OUTPUT_DIRECTORY: ${{ inputs.output_directory }}
       ENTRY_FILE: ${{ inputs.entry_file }}
       SYSTEMD_UNIT: ${{ inputs.systemd_unit }}
       HEALTHCHECK_URL: ${{ inputs.healthcheck_url }}
-      HEALTHCHECK_TIMEOUT: ${{ inputs.healthcheck_timeout }}
       VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
-      VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
     steps:
       - name: Check the inputs
         shell: bash
@@ -111,19 +83,11 @@ jobs:
           set -euo pipefail
           # BEGIN check-inputs
           fail() { echo "$1" >&2; exit 1; }
-          test -n "${VPS_SSH_KEY:-}" || fail "Set the VPS_SSH_KEY secret."
-          test -n "${VPS_KNOWN_HOSTS:-}" || fail "Set the VPS_KNOWN_HOSTS secret."
-          [[ "${VPS_HOST:-}" =~ ^[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?$ ]] || fail "vps_host is not a hostname."
-          if [[ "${VPS_USER:-}" == "root" ]]; then
-            [[ "${ALLOW_ROOT:-false}" == "true" ]] || fail "Refusing to deploy as root. Set allow_root if the VPS account is root."
-          else
-            [[ "${VPS_USER:-}" =~ ^[a-z_][a-z0-9_-]{0,31}$ ]] || fail "vps_user is not an account name."
-          fi
+          test -n "${VPS_SSH_KEY:-}" || fail "Set the VPS_SSH_KEY organisation secret."
           case "${DEPLOY_PROFILE:-}" in
             static|node|next-standalone) ;;
             *) fail "profile must be static, node, or next-standalone." ;;
           esac
-          [[ "${DEPLOY_ROOT:-}" =~ ^(/[A-Za-z0-9._-]+)+$ && "${DEPLOY_ROOT}" != *".."* ]] || fail "deploy_root must be an absolute directory."
           app_name="${APP_NAME_INPUT:-}"
           if [[ -z "${app_name}" ]]; then
             app_name="${GITHUB_REPOSITORY#*/}"
@@ -136,7 +100,6 @@ jobs:
             [[ "${SYSTEMD_UNIT:-}" =~ ^[A-Za-z0-9:_.-]+\.service$ ]] || fail "systemd_unit must be a single .service name."
             if [[ -n "${HEALTHCHECK_URL:-}" ]]; then
               [[ "${HEALTHCHECK_URL}" =~ ^https?://[A-Za-z0-9._~:/%?#@=-]+$ ]] || fail "healthcheck_url is not a safe http URL."
-              [[ "${HEALTHCHECK_TIMEOUT:-}" =~ ^[1-9][0-9]{0,2}$ ]] || fail "healthcheck_timeout must be seconds."
             fi
           fi
           app_directory="${DEPLOY_ROOT}/${app_name}"
@@ -165,7 +128,6 @@ jobs:
           fi
           echo "manager=${manager}" >> "$GITHUB_OUTPUT"
           echo "cache=${cache}" >> "$GITHUB_OUTPUT"
-          echo "Detected package manager: ${manager}."
 
       - name: Install pnpm
         if: steps.package-manager.outputs.manager == 'pnpm'
@@ -221,7 +183,7 @@ jobs:
           chmod 700 ~/.ssh
           printf '%s\n' "${VPS_SSH_KEY}" > ~/.ssh/deploy_key
           chmod 600 ~/.ssh/deploy_key
-          printf '%s\n' "${VPS_KNOWN_HOSTS}" > ~/.ssh/known_hosts
+          ssh-keyscan -t ed25519 "${VPS_HOST}" > ~/.ssh/known_hosts
           chmod 644 ~/.ssh/known_hosts
 
       - name: Upload
@@ -251,13 +213,9 @@ jobs:
           set -euo pipefail
           ssh_command="ssh -i ${HOME}/.ssh/deploy_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=${HOME}/.ssh/known_hosts -o GlobalKnownHostsFile=/dev/null -o ConnectTimeout=10"
           remote="${VPS_USER}@${VPS_HOST}"
-          restart="sudo -n systemctl restart"
-          if [[ "${VPS_USER}" == "root" ]]; then
-            restart="systemctl restart"
-          fi
-          ${ssh_command} "${remote}" "${restart} $(printf '%q' "${SYSTEMD_UNIT}")"
+          ${ssh_command} "${remote}" "sudo -n systemctl restart $(printf '%q' "${SYSTEMD_UNIT}")"
           if [[ -n "${HEALTHCHECK_URL}" ]]; then
-            ${ssh_command} "${remote}" "sleep 2; curl -fsS --retry 5 --retry-connrefused --max-time $(printf '%q' "${HEALTHCHECK_TIMEOUT}") $(printf '%q' "${HEALTHCHECK_URL}") >/dev/null" \
+            ${ssh_command} "${remote}" "sleep 2; curl -fsS --retry 5 --retry-connrefused --max-time 20 $(printf '%q' "${HEALTHCHECK_URL}") >/dev/null" \
               || { echo "Health check failed. Read journalctl -u ${SYSTEMD_UNIT} on the server."; exit 1; }
           fi
 
