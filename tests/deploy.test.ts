@@ -69,7 +69,7 @@ describe("application deployment workflow", () => {
     expect(Object.keys(document.on?.workflow_call?.secrets ?? {})).toEqual(["VPS_SSH_KEY"]);
     expect(document.jobs?.deploy?.env).toMatchObject({
       VPS_HOST: "195.114.14.111",
-      VPS_USER: "deploy",
+      VPS_USER: "root",
       DEPLOY_ROOT: "/all-apps",
     });
     expect(document.on?.workflow_call?.inputs).not.toHaveProperty("vps_host");

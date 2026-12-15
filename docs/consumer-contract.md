@@ -239,7 +239,7 @@ It refuses to deploy `Clain-Apps/App-Template` and `Clain-Apps/App-Framework`.
 
 Server profiles restart the configured systemd unit after the sync and curl `healthcheck_url` on the VPS. A failed health check fails the run; read `journalctl -u <unit>` on the server. Runtime settings go in the systemd unit as `Environment=` lines. Caddy stays outside this workflow.
 
-Host `195.114.14.111`, user `deploy`, and path `/all-apps` are hard-coded in the shared workflow. The only organisation secret is `VPS_SSH_KEY` (the private key for `deploy`). Grant it to application repositories. Do not introduce `FLOWVPS_*` names.
+Host `195.114.14.111`, user `root`, and path `/all-apps` are hard-coded in the shared workflow. The only organisation secret is `VPS_SSH_KEY` (the private key that can SSH as root). Grant it to application repositories. Do not introduce `FLOWVPS_*` names.
 
 The install and build commands are the application's. An npm application, including AppHub, passes `npm ci` and its own build script. It does not migrate to pnpm. The workflow installs pnpm only when `pnpm-lock.yaml` or a `pnpm@` package manager is present, and it caches npm when `package-lock.json` is present. A pnpm example for the static Next.js export profile is `.nvmrc`, `pnpm install --frozen-lockfile`, `pnpm check`, `out`, and `index.html`. The Next.js standalone profile is `.nvmrc`, `pnpm install --frozen-lockfile`, `pnpm build`, `.next/standalone`, and `server.js`, plus a systemd unit and health-check URL. An npm standalone caller uses `npm ci`, `npm run build`, `.next/standalone`, and `server.js`.
 
@@ -297,5 +297,5 @@ Generated applications inherit that caller and that config. They pin their own p
 - `deploy-v1` is not a git tag yet. `node scripts/verify-deploy-tag.mjs` prints the commands and does not create one. Do not move `deploy-static-v1`. Neither tag is created by editing the workflow file locally. GitHub can resolve a caller only after `.github/workflows/deploy.yml` is on the default branch.
 - For a private repository, GitHub Actions access must allow repositories in `Clain-Apps` to call workflows from this repository. That setting is in the repository's Actions settings.
 - The organisation secret `VPS_SSH_KEY` must exist and be granted to application repositories.
-- The `deploy` account must be able to write to `/all-apps`. Server profiles also need passwordless `systemctl restart` for that unit.
+- Root must be able to write to `/all-apps`. Server profiles restart the unit with `systemctl`.
 - There is no container profile. Caddy configuration stays outside App-Framework.

@@ -2,7 +2,7 @@
 # Callers: Clain-Apps/App-Framework/.github/workflows/deploy.yml@main
 # Builds the caller and syncs output_directory into /all-apps/<app-name>/.
 # Empty app_name uses the repository name. A data/ folder is kept between deploys.
-# The only secret is VPS_SSH_KEY. Host, user, and path are fixed below.
+# The only secret is VPS_SSH_KEY. Host (195.114.14.111), user (root), and path (/all-apps) are fixed below.
 name: Deploy application
 
 on:
@@ -67,7 +67,7 @@ jobs:
     timeout-minutes: 20
     env:
       VPS_HOST: "195.114.14.111"
-      VPS_USER: "deploy"
+      VPS_USER: "root"
       DEPLOY_ROOT: "/all-apps"
       APP_NAME_INPUT: ${{ inputs.app_name }}
       DEPLOY_PROFILE: ${{ inputs.profile }}
@@ -213,7 +213,7 @@ jobs:
           set -euo pipefail
           ssh_command="ssh -i ${HOME}/.ssh/deploy_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=${HOME}/.ssh/known_hosts -o GlobalKnownHostsFile=/dev/null -o ConnectTimeout=10"
           remote="${VPS_USER}@${VPS_HOST}"
-          ${ssh_command} "${remote}" "sudo -n systemctl restart $(printf '%q' "${SYSTEMD_UNIT}")"
+          ${ssh_command} "${remote}" "systemctl restart $(printf '%q' "${SYSTEMD_UNIT}")"
           if [[ -n "${HEALTHCHECK_URL}" ]]; then
             ${ssh_command} "${remote}" "sleep 2; curl -fsS --retry 5 --retry-connrefused --max-time 20 $(printf '%q' "${HEALTHCHECK_URL}") >/dev/null" \
               || { echo "Health check failed. Read journalctl -u ${SYSTEMD_UNIT} on the server."; exit 1; }
