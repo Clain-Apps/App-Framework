@@ -334,7 +334,7 @@ describe("framework-setup", () => {
       const loaded = loadCapabilityManifest(pathToFileURL(modulePath).href);
       expect(loaded.assets.mode).toBe("package");
       expect(readSourceCommit(loaded.assets)).toBe(commit);
-      expect(loaded.manifest.deployRoot).toBe("/apps");
+      expect(loaded.manifest.deployRoot).toBe("/all-apps");
     } finally {
       rmSync(packed, { recursive: true, force: true });
     }

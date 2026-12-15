@@ -17,7 +17,7 @@ on:
         required: true
         type: string
       deploy_root:
-        description: Absolute parent directory. Clain-Apps uses /apps.
+        description: Absolute parent directory. Clain-Apps uses /all-apps.
         required: true
         type: string
       app_name:
@@ -27,11 +27,6 @@ on:
         default: ""
       allow_root:
         description: Permit an explicitly configured root SSH account
-        required: false
-        type: boolean
-        default: false
-      rollback:
-        description: Repoint current at the previous release
         required: false
         type: boolean
         default: false
@@ -74,7 +69,6 @@ jobs:
       deploy_root: ${{ inputs.deploy_root }}
       app_name: ${{ inputs.app_name }}
       allow_root: ${{ inputs.allow_root }}
-      rollback: ${{ inputs.rollback }}
       node_version_file: ${{ inputs.node_version_file }}
       install_command: ${{ inputs.install_command }}
       build_command: ${{ inputs.build_command }}

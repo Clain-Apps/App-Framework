@@ -27,7 +27,7 @@ Every application calls the same workflow:
 uses: Clain-Apps/App-Framework/.github/workflows/deploy.yml@deploy-v1
 ```
 
-A change on `main` applies on the next deployment for callers that follow `main`. Production callers pin `deploy-v1`. The workflow stays in this repository. The caller passes organisation variables `VPS_HOST`, `VPS_USER`, and `DEPLOY_ROOT` (`/apps`), and organisation secrets `VPS_SSH_KEY` and `VPS_KNOWN_HOSTS`. The published directory is `/apps/<app-name>/`. `app-name` may be set independently of the GitHub repository. Profiles are static, Node.js server, and Next.js standalone. The caller, the checks, and rollback are in [`docs/consumer-contract.md`](docs/consumer-contract.md).
+A change on `main` applies on the next deployment for callers that follow `main`. Production callers pin `deploy-v1`. The workflow stays in this repository. The caller passes organisation variables `VPS_HOST`, `VPS_USER`, and `DEPLOY_ROOT` (`/all-apps`), and organisation secrets `VPS_SSH_KEY` and `VPS_KNOWN_HOSTS`. Each application is synced into `/all-apps/<app-name>/`. `app-name` may be set independently of the GitHub repository. Profiles are static, Node.js server, and Next.js standalone. The caller and the checks are in [`docs/consumer-contract.md`](docs/consumer-contract.md).
 
 ## Read next
 

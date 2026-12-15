@@ -378,8 +378,7 @@ function isSingleLineCommand(value: string): boolean {
 }
 
 function isAppName(value: string): boolean {
-  if (!/^[A-Za-z0-9_][A-Za-z0-9._-]{0,99}$/.test(value)) return false;
-  return !["releases", "current", "previous", "shared"].includes(value);
+  return /^[A-Za-z0-9_][A-Za-z0-9._-]{0,99}$/.test(value);
 }
 
 function isSystemdUnit(value: string): boolean {

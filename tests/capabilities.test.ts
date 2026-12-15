@@ -34,7 +34,7 @@ describe("capability contract", () => {
     expect(loaded.manifest.capabilities.map((capability) => capability.catalogue).sort()).toEqual(implemented.sort());
     expect(loaded.manifest.repository).toBe("Clain-Apps/App-Framework");
     expect(loaded.manifest.templateRepository).toBe("Clain-Apps/App-Template");
-    expect(loaded.manifest.deployRoot).toBe("/apps");
+    expect(loaded.manifest.deployRoot).toBe("/all-apps");
     expect(loaded.manifest.profiles.map((profile) => profile.id)).toEqual([
       "static-web",
       "node-server",
@@ -71,7 +71,7 @@ describe("capability contract", () => {
     expect(contract).toContain("uses: Clain-Apps/App-Framework/.github/workflows/deploy.yml@deploy-v1");
     expect(contract).toContain("uses: Clain-Apps/App-Framework/.github/workflows/deploy-static.yml@deploy-static-v1");
     expect(contract).toContain("# managed-by: @app-framework/dev-tools deploy");
-    expect(contract).toContain("/apps/<app-name>/");
+    expect(contract).toContain("/all-apps/<app-name>/");
     expect(contract).toContain("scopeConfirmed");
     for (const relative of operationalFiles) {
       expect(readFileSync(path.join(root, relative), "utf8"), relative).not.toContain("daniel-clain");

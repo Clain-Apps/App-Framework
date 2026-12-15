@@ -73,7 +73,7 @@ Implemented and selectable for any JavaScript application:
 
 Implemented and selectable when a deploy profile is chosen and `framework deploy enable` is run:
 
-- Application deployment to `/apps/<app-name>/`, with versioned release directories, symlink activation, and rollback. Profiles are `static-web`, `node-server`, and `next-standalone`. `DEPLOY_ROOT` supplies `/apps`. `app-name` may be set independently of the GitHub repository.
+- Application deployment: build, then sync into `/all-apps/<app-name>/`. Profiles are `static-web`, `node-server`, and `next-standalone`. `DEPLOY_ROOT` supplies `/all-apps`. `app-name` may be set independently of the GitHub repository.
 
 Implemented and not selectable by an application:
 

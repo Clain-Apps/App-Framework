@@ -2,21 +2,21 @@
   "contractVersion": 1,
   "repository": "Clain-Apps/App-Framework",
   "templateRepository": "Clain-Apps/App-Template",
-  "deployRoot": "/apps",
+  "deployRoot": "/all-apps",
   "profiles": [
     {
       "id": "static-web",
-      "purpose": "Build a static site and publish it under /apps/<app-name>/.",
+      "purpose": "Build a static site and publish it to /all-apps/<app-name>/.",
       "limitations": "Publishes a static directory. Does not start a Node.js server or a container."
     },
     {
       "id": "node-server",
-      "purpose": "Package a Node.js server, publish it under /apps/<app-name>/, restart a systemd unit, and health-check it.",
-      "limitations": "Does not provision Caddy or host routing. Requires systemd_unit and healthcheck_url. Application data stays in /apps/<app-name>/shared/."
+      "purpose": "Package a Node.js server, publish it to /all-apps/<app-name>/, restart a systemd unit, and health-check it.",
+      "limitations": "Does not provision Caddy or host routing. Requires systemd_unit and healthcheck_url. Application data stays in /all-apps/<app-name>/data/."
     },
     {
       "id": "next-standalone",
-      "purpose": "Package Next.js standalone output, publish it under /apps/<app-name>/, restart a systemd unit, and health-check it.",
+      "purpose": "Package Next.js standalone output, publish it to /all-apps/<app-name>/, restart a systemd unit, and health-check it.",
       "limitations": "Assembles standalone output plus static assets. Does not provision Caddy or host routing. Requires systemd_unit and healthcheck_url."
     }
   ],
@@ -118,7 +118,7 @@
     {
       "id": "deploy",
       "catalogue": "Application deployment",
-      "purpose": "Publish a versioned release to /apps/<app-name>/ with symlink activation, optional systemd restart, health checks, and rollback.",
+      "purpose": "Build the application and sync it into /all-apps/<app-name>/, then restart its systemd unit and health-check it when it has one.",
       "location": ".github/workflows/deploy.yml",
       "type": "standard",
       "version": "deploy-v1",

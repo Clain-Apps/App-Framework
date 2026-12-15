@@ -240,14 +240,14 @@ Use is **core** when every application of that kind should consider it, and **op
 
 ### Application deployment
 
-- Purpose: Publish a caller-supplied release to `<deploy_root>/<app-name>/releases/<sha>-<run id>-<run attempt>`, switch `current`, keep `shared/` untouched, and point `current` back at `previous` on rollback. Profiles are `static`, `node`, and `next-standalone`. Server profiles restart a systemd unit and curl a health-check URL on the VPS, rolling back on failure. `app-name` may be set independently of the GitHub repository. Clain-Apps passes `deploy_root` as `/apps` through `DEPLOY_ROOT`. Root SSH is refused unless `allow_root` is set.
+- Purpose: Build the caller and sync its output into `<deploy_root>/<app-name>/`, keeping that folder's `data/`. Profiles are `static`, `node`, and `next-standalone`. Server profiles restart a systemd unit and curl a health-check URL on the VPS. `app-name` may be set independently of the GitHub repository. Clain-Apps passes `deploy_root` as `/all-apps` through `DEPLOY_ROOT`. Root SSH is refused unless `allow_root` is set.
 - Category: standard
 - Location: `.github/workflows/deploy.yml`, called as `Clain-Apps/App-Framework/.github/workflows/deploy.yml@deploy-v1` or `@main`. `.github/workflows/deploy-static.yml@main` is a static compatibility wrapper. The frozen tag `deploy-static-v1` is not moved.
 - Status: implemented
 - Use: core
 - Priority: now
 - Adoption: Configure a deploy profile in `framework.config.json`, then run `framework deploy enable --dry-run`. Adopt and setup never write a caller. An existing legacy workflow is archived to `.github/workflow-archive/` only with `--approve-switch`. Production callers pin `@deploy-v1`. A `main` ref follows the protected default branch. Existing `deploy-static.yml` callers can keep that wrapper at `@main` or move to `deploy.yml`.
-- Dependencies: organisation variables `VPS_HOST`, `VPS_USER`, and `DEPLOY_ROOT` (`/apps`), organisation secrets `VPS_SSH_KEY` and `VPS_KNOWN_HOSTS`, plus the caller's build profile. Server profiles also need a systemd unit and a health-check URL. Caddy and host routing stay outside this workflow. The deploy account needs write access to `/apps/<app-name>/`.
+- Dependencies: organisation variables `VPS_HOST`, `VPS_USER`, and `DEPLOY_ROOT` (`/all-apps`), organisation secrets `VPS_SSH_KEY` and `VPS_KNOWN_HOSTS`, plus the caller's build profile. Server profiles also need a systemd unit and a health-check URL. Caddy and host routing stay outside this workflow. The deploy account needs write access to `/all-apps`.
 
 ### Package release
 
@@ -279,7 +279,7 @@ Use is **core** when every application of that kind should consider it, and **op
 - Status: proposed
 - Use: core
 - Priority: now
-- Adoption: In the Clain-Apps organisation, set variables `VPS_HOST`, `VPS_USER`, and `DEPLOY_ROOT` (`/apps`), and secrets `VPS_SSH_KEY` and `VPS_KNOWN_HOSTS`. Grant them to application repositories. Do not commit those values.
+- Adoption: In the Clain-Apps organisation, set variables `VPS_HOST`, `VPS_USER`, and `DEPLOY_ROOT` (`/all-apps`), and secrets `VPS_SSH_KEY` and `VPS_KNOWN_HOSTS`. Grant them to application repositories. Do not commit those values.
 - Dependencies: Application deployment
 
 ### Git practices
@@ -418,7 +418,7 @@ Use is **core** when every application of that kind should consider it, and **op
 
 ### Server provisioning
 
-- Purpose: Host, TLS, reverse proxy, and process setup that turn a release directory into a served site. Copying files into `/apps/<app-name>/` does not serve them.
+- Purpose: Host, TLS, reverse proxy, and process setup that turn a release directory into a served site. Copying files into `/all-apps/<app-name>/` does not serve them.
 - Category: candidate
 - Location: no infrastructure repository yet
 - Status: deferred

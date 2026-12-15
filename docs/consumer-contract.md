@@ -41,21 +41,21 @@ A static-web application that also wants the shared deploy caller uses:
 }
 ```
 
-A Next.js standalone application, for example AppHub deployed as `allapps`, uses:
+A Node.js server application, for example AppHub deployed as `allapps`, uses:
 
 ```json
 {
-  "profile": "next-standalone",
-  "workflowRef": "deploy-v1",
+  "profile": "node-server",
+  "workflowRef": "main",
   "deploy": {
     "nodeVersionFile": ".nvmrc",
-    "installCommand": "pnpm install --frozen-lockfile",
-    "buildCommand": "pnpm build",
-    "outputDirectory": ".next/standalone",
-    "entryFile": "server.js",
+    "installCommand": "npm ci",
+    "buildCommand": "npm run check && PUBLIC_PATH_PREFIX=/allapps npm run build && npm prune --omit=dev && npm run bundle",
+    "outputDirectory": "build",
+    "entryFile": "backend/src/index.ts",
     "appName": "allapps",
     "systemdUnit": "allapps.service",
-    "healthcheckUrl": "http://127.0.0.1:3000/health"
+    "healthcheckUrl": "http://127.0.0.1:3001/api/health"
   }
 }
 ```
@@ -231,13 +231,13 @@ git push origin deploy-v1
 
 Do not move the frozen tag `deploy-static-v1`. Existing callers of that tag keep the historic static workflow until they migrate. A caller-contract change uses a new tag, such as `deploy-v2`, and the application edits `workflowRef` when it is ready. `framework-check` does not report workflow tags. Until `deploy-v1` exists, a caller that must run the workflow uses `@main`.
 
-The workflow runs only when called. It checks out the caller repository, runs the caller's install and build commands, and publishes `output_directory`. The `next-standalone` profile also copies `.next/static` and `public` into that directory. Empty commands fail. The commands are single-line strings in the caller file. `rollback` is the caller's `workflow_dispatch` input.
+The workflow runs only when called. It checks out the caller repository, runs the caller's install and build commands, checks that `entry_file` exists in `output_directory`, and syncs that directory with `rsync --delete` into `/all-apps/<app-name>/`. The `next-standalone` profile also copies `.next/static` and `public` into that directory first. The commands are single-line strings in the caller file.
 
-It refuses to deploy `Clain-Apps/App-Template` and `Clain-Apps/App-Framework`, to deploy as root unless `allow_root` is true, or to publish environment files, `.git`, or `.github`. Static releases also refuse `node_modules`. Server releases keep runtime `node_modules`. A release is a new directory under `/apps/<app-name>/releases/<sha>-<run id>-<run attempt>`. `app-name` comes from the `app_name` input, or from the calling repository when that input is empty. `deploy_root` is the shared parent; default `DEPLOY_ROOT` is `/apps`. The workflow only changes `releases/<id>`, `current`, and `previous` inside that application directory. It creates `shared/` and never deletes it. `current` moves only after the entry file is present, and only when `current` is absent or already a symlink. Rollback points `current` at `previous` when that previous release still has the entry file.
+`app-name` comes from the `app_name` input, or from the calling repository when that input is empty. Each application owns one folder under `/all-apps` and the workflow writes nowhere else. A `data/` folder inside the application folder is kept between deploys; put uploaded files and other runtime data there. `.git`, `.github`, and `.env` files are never uploaded. Static profiles also skip `node_modules`.
 
-Server profiles restart the configured systemd unit after activation and curl `healthcheck_url` on the VPS. A failed restart or health check rolls `current` back and restarts the previous release. Application data and secrets stay outside the release directory, typically in `shared/` or a systemd `EnvironmentFile`. Caddy and other host routing stay in the application or host repository.
+It refuses to deploy `Clain-Apps/App-Template` and `Clain-Apps/App-Framework`, and refuses a root SSH account unless `allow_root` is true.
 
-The workflow creates and switches that application's release directory. It leaves every other path unchanged. Pointing a host at `/apps/<app-name>/current` is a separate change and was not done from this repository. The deploy account needs write access to `/apps/<app-name>/`. This repository does not create that directory on the server.
+Server profiles restart the configured systemd unit after the sync and curl `healthcheck_url` on the VPS. A failed health check fails the run; read `journalctl -u <unit>` on the server. Settings an application needs at runtime go in its systemd unit as `Environment=` lines. Caddy and other host routing stay in the application or host repository. The deploy account needs write access to `/all-apps`.
 
 ### Organisation variables and secrets
 
@@ -247,7 +247,7 @@ Set these on the Clain-Apps organisation and grant them to application repositor
 | --- | --- | --- |
 | `VPS_HOST` | Variable | SSH hostname |
 | `VPS_USER` | Variable | Deploy account. Non-root unless `allow_root` is true. |
-| `DEPLOY_ROOT` | Variable | `/apps` |
+| `DEPLOY_ROOT` | Variable | `/all-apps` |
 | `VPS_SSH_KEY` | Secret | Private key for that account |
 | `VPS_KNOWN_HOSTS` | Secret | `known_hosts` line for `VPS_HOST`, used with `StrictHostKeyChecking=yes` |
 
@@ -265,12 +265,6 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
-    inputs:
-      rollback:
-        description: Repoint current at the previous release
-        required: false
-        type: boolean
-        default: false
 
 permissions:
   contents: read
@@ -285,7 +279,6 @@ jobs:
       vps_host: "${{ vars.VPS_HOST }}"
       vps_user: "${{ vars.VPS_USER }}"
       deploy_root: "${{ vars.DEPLOY_ROOT }}"
-      rollback: "${{ github.event_name == 'workflow_dispatch' && inputs.rollback }}"
       node_version_file: ".nvmrc"
       install_command: "pnpm install --frozen-lockfile"
       build_command: "pnpm check"
@@ -319,7 +312,6 @@ Generated applications inherit that caller and that config. They pin their own p
 - The release workflow cannot open its version pull request until GitHub Actions is allowed to create pull requests. Run [41934391833](https://github.com/Clain-Apps/App-Framework/actions/runs/41934391833) failed with `GitHub Actions is not permitted to create or approve pull requests`. The workflow already requests `pull-requests: write`. Enable the checkbox under Settings → Actions → General → Workflow permissions, on the repository and on the organisation if the organisation overrides it.
 - `deploy-v1` is not a git tag yet. `node scripts/verify-deploy-tag.mjs` prints the commands and does not create one. Do not move `deploy-static-v1`. Neither tag is created by editing the workflow file locally. GitHub can resolve a caller only after `.github/workflows/deploy.yml` is on the default branch.
 - For a private repository, GitHub Actions access must allow repositories in `Clain-Apps` to call workflows from this repository. That setting is in the repository's Actions settings.
-- The Clain-Apps organisation variables `VPS_HOST`, `VPS_USER`, and `DEPLOY_ROOT` (`/apps`), and the secrets `VPS_SSH_KEY` and `VPS_KNOWN_HOSTS`, have to exist and be granted to application repositories. This repository does not create them. If the Flow VPS account is root, set `VPS_USER` to `root` and pass `allow_root: true`; non-root remains the default.
-- The deploy account must be able to create `/apps/<app-name>/`. Server profiles also need passwordless `systemctl restart` for that unit, `curl` on the host, and a health-check URL reachable from the VPS. No directory on the server was created or modified from this change, and this change was not deployed to the live VPS.
-- App-Template and existing applications still keep their own callers until they run `framework deploy enable`. Treat `/apps` as a new directory rather than a move of `/all-apps`.
+- The Clain-Apps organisation variables `VPS_HOST`, `VPS_USER`, and `DEPLOY_ROOT` (`/all-apps`), and the secrets `VPS_SSH_KEY` and `VPS_KNOWN_HOSTS`, have to exist and be granted to application repositories. This repository does not create them. If the Flow VPS account is root, set `VPS_USER` to `root` and pass `allow_root: true`; non-root remains the default.
+- The deploy account must be able to write to `/all-apps`. Server profiles also need passwordless `systemctl restart` for that unit, `curl` on the host, and a health-check URL reachable from the VPS.
 - There is no container profile. Caddy configuration stays outside App-Framework.

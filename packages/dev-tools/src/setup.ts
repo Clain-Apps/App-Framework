@@ -65,7 +65,6 @@ export function renderDeployCaller(input: {
     "      vps_host: \"${{ vars.VPS_HOST }}\"",
     "      vps_user: \"${{ vars.VPS_USER }}\"",
     "      deploy_root: \"${{ vars.DEPLOY_ROOT }}\"",
-    "      rollback: \"${{ github.event_name == 'workflow_dispatch' && inputs.rollback }}\"",
   ];
   if (!input.workflowRef.startsWith("deploy-static-v")) {
     const profile = workflowProfile(input.profile);
@@ -100,12 +99,6 @@ export function renderDeployCaller(input: {
     "  push:",
     "    branches: [main]",
     "  workflow_dispatch:",
-    "    inputs:",
-    "      rollback:",
-    "        description: Repoint current at the previous release",
-    "        required: false",
-    "        type: boolean",
-    "        default: false",
     "",
     "permissions:",
     "  contents: read",

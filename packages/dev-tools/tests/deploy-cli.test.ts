@@ -59,7 +59,7 @@ describe("framework deploy enable", () => {
       expect(caller).toContain("uses: Clain-Apps/App-Framework/.github/workflows/deploy.yml@main");
       expect(caller).toContain("profile: static");
       expect(caller).not.toContain("rsync");
-      expect(caller).not.toContain("/apps/");
+      expect(caller).not.toContain("/all-apps/");
     } finally {
       rmSync(cwd, { recursive: true, force: true });
     }
