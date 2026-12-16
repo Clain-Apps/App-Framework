@@ -176,6 +176,8 @@ jobs:
           unit_file="/etc/systemd/system/${APP_NAME}.service"
           site_file="/etc/caddy/sites/${APP_NAME}.caddy"
           mkdir -p /etc/caddy/sites
+          previous_site=
+          if [[ -f "${site_file}" ]]; then previous_site="$(cat "${site_file}")"; fi
 
           if [[ "${APP_KIND}" == "server" ]]; then
             if ! command -v node >/dev/null || ! command -v npm >/dev/null; then
@@ -239,7 +241,11 @@ jobs:
             apt-get update
             DEBIAN_FRONTEND=noninteractive apt-get install -y -o Dpkg::Options::=--force-confold caddy
           fi
-          caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+          if ! caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile; then
+            if [[ -n "${previous_site}" ]]; then printf '%s\n' "${previous_site}" > "${site_file}"; else rm -f "${site_file}"; fi
+            echo "The Caddy configuration for ${APP_NAME} is invalid. The previous routing was kept."
+            exit 1
+          fi
           blocking="$(ss -ltnpH 'sport = :80' | grep -v caddy || true)"
           if [[ -n "${blocking}" ]]; then
             echo "Port 80 is held by another program, so Caddy cannot serve the apps: ${blocking}"
@@ -259,8 +265,8 @@ jobs:
           set -euo pipefail
           resolved="$(getent ahostsv4 "${HOST_NAME}" | awk 'NR == 1 { print $1 }' || true)"
           if [[ "${resolved}" != "${VPS_HOST}" ]]; then
-            echo "::warning::${APP_NAME} is running on the server, but ${HOST_NAME} does not point to ${VPS_HOST} yet. Add the DNS record *.${DOMAIN} -> ${VPS_HOST}."
-            exit 0
+            echo "${APP_NAME} is running on the server, but https://${HOST_NAME} is not reachable: ${HOST_NAME} points to '${resolved:-nothing}', not ${VPS_HOST}. Add the DNS record *.${DOMAIN} -> ${VPS_HOST}."
+            exit 1
           fi
           for attempt in $(seq 1 30); do
             if curl -sS -o /dev/null --max-time 10 "https://${HOST_NAME}/"; then

@@ -221,7 +221,7 @@ The workflow runs only when called. An application sets no deploy settings. The 
 | Server app | `package.json` has a `start` script. The built repository is synced, `/etc/systemd/system/<app-name>.service` runs `npm start` with `PORT` set, and the app must listen on `PORT`. The port is chosen once and kept. |
 | Static site | No `start` script. `out/`, `dist/`, or `build/` (the first with an `index.html`) is synced and served as files. |
 
-The workflow installs and configures Caddy on the server. Each app gets `/etc/caddy/sites/<app-name>.caddy`, and `/etc/caddy/Caddyfile` imports them all. Caddy gets the HTTPS certificates itself. Subdomains work once the DNS record `*.clain.au` points to `195.114.14.111`, and the root domain works once `clain.au` does. The last step warns when DNS does not point at the server yet.
+The workflow installs and configures Caddy on the server. Each app gets `/etc/caddy/sites/<app-name>.caddy`, and `/etc/caddy/Caddyfile` imports them all. Caddy gets the HTTPS certificates itself. Subdomains work once the DNS record `*.clain.au` points to `195.114.14.111`, and the root domain works once `clain.au` does. A Caddy configuration that fails validation is rolled back and fails the run. The last step fails the run unless `https://<app-name>.clain.au` answers.
 
 A server app that does not answer on its port within 30 seconds fails the run.
 
