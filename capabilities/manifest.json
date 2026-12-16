@@ -13,18 +13,19 @@
       "version": "0.1.0",
       "dependencies": [],
       "configurationSchema": null,
-      "integration": "After publication, pnpm add @app-framework/ui. Import @app-framework/ui and @app-framework/ui/styles.css from a client component and call defineAppElements() inside useEffect.",
+      "integration": "Install the GitHub Release file. Import @app-framework/ui and @app-framework/ui/styles.css from a client component and call defineAppElements() inside useEffect.",
       "compatibility": {
         "node": ">=22",
-        "notes": "Any JavaScript application. Not on the npm registry yet. Install the GitHub Release file that the Packages workflow publishes."
+        "notes": "Optional. Any JavaScript application. Install the GitHub Release file that the Packages workflow publishes."
       },
       "enablement": "default-enabled",
       "selectable": true,
       "distribution": {
         "mechanism": "npm",
-        "status": "unpublished",
+        "status": "available",
         "packageName": "@app-framework/ui",
-        "dependencyField": "dependencies"
+        "dependencyField": "dependencies",
+        "sourceUrl": "https://github.com/Clain-Apps/App-Framework/releases/download/ui-v0.1.0/app-framework-ui-0.1.0.tgz"
       }
     },
     {
@@ -36,18 +37,19 @@
       "version": "0.1.0",
       "dependencies": [],
       "configurationSchema": null,
-      "integration": "After publication, pnpm add @app-framework/app-config. Call defineConfig, loadConfig, and loadPublicConfig from application code.",
+      "integration": "Install the GitHub Release file. Call defineConfig, loadConfig, and loadPublicConfig from application code.",
       "compatibility": {
         "node": ">=22",
-        "notes": "Any JavaScript application. Not on the npm registry yet. Install the GitHub Release file that the Packages workflow publishes."
+        "notes": "Used by App-Template. Any JavaScript application. Install the GitHub Release file that the Packages workflow publishes."
       },
-      "enablement": "mandatory",
+      "enablement": "default-enabled",
       "selectable": true,
       "distribution": {
         "mechanism": "npm",
-        "status": "unpublished",
+        "status": "available",
         "packageName": "@app-framework/app-config",
-        "dependencyField": "dependencies"
+        "dependencyField": "dependencies",
+        "sourceUrl": "https://github.com/Clain-Apps/App-Framework/releases/download/app-config-v0.1.0/app-framework-app-config-0.1.0.tgz"
       }
     },
     {
@@ -56,21 +58,22 @@
       "purpose": "framework doctor, adopt, modules, add, upgrade, and deploy enable manage integration. framework-check and framework-setup remain aliases.",
       "location": "packages/dev-tools",
       "type": "core",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "dependencies": ["semver"],
       "configurationSchema": null,
-      "integration": "After publication, pnpm add -D @app-framework/dev-tools and run framework adopt. Until then, run the built CLI from a checkout of this repository.",
+      "integration": "Install the GitHub Release file as a development dependency, then run framework doctor.",
       "compatibility": {
         "node": ">=22",
-        "notes": "Any JavaScript application. Not on the npm registry yet. Install the GitHub Release file that the Packages workflow publishes."
+        "notes": "Optional until an application wants the CLI locally. Install the GitHub Release file that the Packages workflow publishes."
       },
       "enablement": "default-enabled",
       "selectable": true,
       "distribution": {
         "mechanism": "npm",
-        "status": "unpublished",
+        "status": "available",
         "packageName": "@app-framework/dev-tools",
-        "dependencyField": "devDependencies"
+        "dependencyField": "devDependencies",
+        "sourceUrl": "https://github.com/Clain-Apps/App-Framework/releases/download/dev-tools-v0.1.1/app-framework-dev-tools-0.1.1.tgz"
       }
     },
     {
@@ -97,10 +100,10 @@
     {
       "id": "deploy",
       "catalogue": "Application deployment",
-      "purpose": "Build the application, sync it into /all-apps/<app-name>/, run it when it has a start script, and serve it at https://<app-name>.clain.au. AppHub is also served at https://clain.au.",
+      "purpose": "Build the application, sync it into /all-apps/<app-name>/, run it when it has a start script, and serve it at https://<app-name>.clain.au. https://clain.au redirects to https://apphub.clain.au.",
       "location": ".github/workflows/deploy.yml",
       "type": "standard",
-      "version": "deploy-v1",
+      "version": "main",
       "dependencies": ["VPS_SSH_KEY"],
       "configurationSchema": {
         "type": "object",
@@ -108,7 +111,7 @@
         "properties": {
           "workflowRef": {
             "type": "string",
-            "pattern": "^(main|deploy-v[1-9][0-9]*|deploy-static-v[1-9][0-9]*)$"
+            "pattern": "^main$"
           }
         },
         "additionalProperties": false
@@ -128,13 +131,13 @@
     {
       "id": "package-release",
       "catalogue": "Package release",
-      "purpose": "Version and publish the framework packages with Changesets. Applications do not run this workflow.",
-      "location": ".github/workflows/release.yml",
+      "purpose": "Attach framework package tarballs to GitHub Releases. Applications do not run this workflow.",
+      "location": ".github/workflows/packages.yml",
       "type": "standard",
       "version": "1.0.0",
-      "dependencies": ["@changesets/cli"],
+      "dependencies": [],
       "configurationSchema": null,
-      "integration": "The release workflow in this repository publishes after the npm scope is confirmed. Applications bump their own dependency ranges.",
+      "integration": "The Packages workflow in this repository publishes a new GitHub Release when a package version changes. Applications install that file.",
       "compatibility": {
         "node": ">=22",
         "notes": "Runs in this repository. Setup rejects an application that selects it."

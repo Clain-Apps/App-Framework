@@ -17,11 +17,12 @@ export function planPackageInstall(input: {
   version: string;
   dependencyField: "dependencies" | "devDependencies";
   distributionStatus: "unpublished" | "available";
+  sourceUrl?: string;
   dependencies: readonly string[];
   packageJson: Record<string, unknown>;
   manager: PackageManagerName | undefined;
 }): InstallPlan {
-  const spec = `${input.packageName}@${input.version}`;
+  const spec = input.sourceUrl ?? `${input.packageName}@${input.version}`;
   if (input.distributionStatus === "unpublished") {
     const requires = input.dependencies.length === 0 ? "" : ` and requires ${input.dependencies.join(", ")}`;
     return {
@@ -32,12 +33,21 @@ export function planPackageInstall(input: {
   }
 
   const declared = declaredRange(input.packageJson, input.packageName);
-  if (declared !== undefined && !isRegistryRange(declared.range)) {
+  if (declared !== undefined && input.sourceUrl !== undefined && declared.range === input.sourceUrl) {
     return {
       id: input.id,
       status: "unchanged",
-      message: `${input.packageName} uses ${declared.range} and was left unchanged.`,
+      message: `${spec} already matches the manifest.`,
     };
+  }
+  if (declared !== undefined && !isRegistryRange(declared.range) && declared.range !== input.sourceUrl) {
+    if (input.sourceUrl === undefined || !declared.range.startsWith("https://github.com/")) {
+      return {
+        id: input.id,
+        status: "unchanged",
+        message: `${input.packageName} uses ${declared.range} and was left unchanged.`,
+      };
+    }
   }
   if (declared !== undefined && rangeAccepts(declared.range, input.version)) {
     return {
@@ -68,7 +78,13 @@ export function planPackageInstall(input: {
     };
   }
 
-  const args = installArguments(input.manager, input.packageName, input.version, input.dependencyField);
+  const args = installArguments(
+    input.manager,
+    input.packageName,
+    input.version,
+    input.dependencyField,
+    input.sourceUrl,
+  );
   return {
     id: input.id,
     status: "install",

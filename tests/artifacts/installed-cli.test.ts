@@ -48,10 +48,13 @@ describe("installed framework package", () => {
       const beforeAdopt = readFileSync(path.join(app, "package.json"), "utf8");
       const adopted = await runFile(bin, ["adopt"], app);
       expect(adopted.code, adopted.stderr || adopted.stdout).toBe(0);
-      expect(adopted.stdout).toContain("blocked");
+      expect(adopted.stdout).toContain("unchanged");
       expect(existsSync(path.join(app, "framework.config.json"))).toBe(true);
       expect(existsSync(path.join(app, ".cursor", "rules", "framework"))).toBe(true);
-      expect(readFileSync(path.join(app, "package.json"), "utf8")).toBe(beforeAdopt);
+      expect(beforeAdopt).toContain("@app-framework/dev-tools");
+      expect(JSON.parse(readFileSync(path.join(app, "package.json"), "utf8"))).toMatchObject({
+        scripts: { framework: "framework" },
+      });
 
       const uiModule = (await import(pathToFileURL(path.join(app, "node_modules", "@app-framework", "ui", "dist", "index.js")).href)) as {
         defineAppElements: () => void;

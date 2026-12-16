@@ -62,12 +62,15 @@ export async function runUpgrade(options: UpgradeOptions = {}): Promise<SetupRes
       lines.push(`  ${entry.id}  missing  ${entry.packageName} is selected and available but not installed.`);
       continue;
     }
-    const latest = await latestPackageVersions([entry.packageName], { ...options, cwd });
-    if (latest.registryFailed && latest.latest.size === 0) {
-      lines.push(`  ${entry.id}  skipped  registry unavailable; package update check skipped.`);
-      continue;
+    let published: string | undefined = entry.version;
+    if (entry.sourceUrl === undefined) {
+      const latest = await latestPackageVersions([entry.packageName], { ...options, cwd });
+      if (latest.registryFailed && latest.latest.size === 0) {
+        lines.push(`  ${entry.id}  skipped  registry unavailable; package update check skipped.`);
+        continue;
+      }
+      published = latest.latest.get(entry.packageName);
     }
-    const published = latest.latest.get(entry.packageName);
     if (published === undefined || !semver.gt(published, installed)) {
       lines.push(`  ${entry.id}  unchanged  ${entry.packageName}@${installed}`);
       continue;
@@ -80,7 +83,13 @@ export async function runUpgrade(options: UpgradeOptions = {}): Promise<SetupRes
     if (manager === undefined) {
       return fail(header, "Could not detect the application's package manager. Add a lockfile or packageManager field.");
     }
-    const args = installArguments(manager.name, entry.packageName, published, entry.dependencyField);
+    const args = installArguments(
+      manager.name,
+      entry.packageName,
+      published,
+      entry.dependencyField,
+      entry.sourceUrl,
+    );
     lines.push(`  ${entry.id}  update  ${manager.name} ${args.join(" ")}`);
     if (writing) {
       const run = options.runCommand ?? runPackageManager;

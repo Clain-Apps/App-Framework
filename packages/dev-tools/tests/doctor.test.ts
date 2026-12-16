@@ -8,7 +8,10 @@ import { runSetup } from "../src/setup.js";
 
 function writeApp(): string {
   const cwd = mkdtempSync(path.join(tmpdir(), "framework-doctor-"));
-  writeFileSync(path.join(cwd, "package.json"), `${JSON.stringify({ name: "sample-app", private: true }, null, 2)}\n`);
+  writeFileSync(
+    path.join(cwd, "package.json"),
+    `${JSON.stringify({ name: "sample-app", private: true, packageManager: "pnpm@12.15.0" }, null, 2)}\n`,
+  );
   return cwd;
 }
 
@@ -25,14 +28,14 @@ describe("framework doctor", () => {
     }
   });
 
-  it("does not treat unpublished selected packages as integrated", async () => {
+  it("reports selected GitHub Release packages that are not installed", async () => {
     const cwd = writeApp();
     try {
-      expect(runAdopt({ cwd }).exitCode).toBe(0);
+      expect(runAdopt({ cwd, runCommand: () => ({ status: 0, stdout: "", stderr: "" }) }).exitCode).toBe(0);
       const result = await runDoctor({ cwd, fetch: async () => new Response("missing", { status: 404 }) });
       expect(result.exitCode).toBe(1);
-      expect(result.summary).toBe("capability-unavailable");
-      expect(result.lines.join("\n")).toContain("unpublished");
+      expect(result.summary).toBe("configuration-drift");
+      expect(result.lines.join("\n")).toContain("selected and available but not installed");
       expect(result.lines.join("\n")).toContain("cursor-standards 1.0.0");
     } finally {
       rmSync(cwd, { recursive: true, force: true });
@@ -69,8 +72,9 @@ describe("framework doctor", () => {
       expect(result.summary).toBe("configuration-drift");
       expect(runSetup({ cwd }).wrote).toBe(true);
       const current = await runDoctor({ cwd, fetch: async () => new Response("missing", { status: 404 }) });
-      expect(current.summary).toBe("capability-unavailable");
+      expect(current.summary).toBe("configuration-drift");
       expect(current.lines.join("\n")).toContain("integrated  cursor-standards 1.0.0");
+      expect(current.lines.join("\n")).toContain("@app-framework/app-config is selected and available but not installed");
     } finally {
       rmSync(cwd, { recursive: true, force: true });
     }

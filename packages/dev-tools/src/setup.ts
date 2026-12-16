@@ -45,15 +45,15 @@ export function packageSetupStatus(capability: Capability): { status: "blocked" 
       capability.dependencies.length === 0 ? "" : ` and requires ${capability.dependencies.join(", ")}`;
     return { status: "blocked", message: `${spec} is unpublished${requires}. No dependency was added.` };
   }
+  const source = capability.distribution.sourceUrl ?? spec;
   return {
     status: "manual",
-    message: `${spec} is available. framework adopt installs it with the application's package manager. Setup leaves package.json unchanged.`,
+    message: `${source} is available. framework adopt installs it with the application's package manager. Setup leaves package.json unchanged.`,
   };
 }
 
 export function renderDeployCaller(input: { repository: string; workflowRef: string }): string {
-  const workflowFile = input.workflowRef.startsWith("deploy-static-v") ? "deploy-static.yml" : "deploy.yml";
-  const uses = `${input.repository}/.github/workflows/${workflowFile}@${input.workflowRef}`;
+  const uses = `${input.repository}/.github/workflows/deploy.yml@${input.workflowRef}`;
   return [
     DEPLOY_CALLER_MARKER,
     "name: Deploy",

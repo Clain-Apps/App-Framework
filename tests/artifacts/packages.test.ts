@@ -113,7 +113,7 @@ describe("published build artifacts", () => {
     const listed = await runNode([path.join(packageDir, "dist/setup-cli.js"), "--list"]);
     expect(listed.code).toBe(0);
     expect(listed.stdout).toContain("cursor-standards");
-    expect(listed.stdout).toContain("unpublished");
+    expect(listed.stdout).toContain("available");
 
     const modules = await runNode([path.join(packageDir, "dist/framework-cli.js"), "modules"]);
     expect(modules.code).toBe(0);

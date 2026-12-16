@@ -87,8 +87,9 @@ export function installArguments(
   packageName: string,
   version: string,
   dependencyField: "dependencies" | "devDependencies",
+  sourceUrl?: string,
 ): string[] {
-  const spec = `${packageName}@^${version}`;
+  const spec = sourceUrl ?? `${packageName}@^${version}`;
   if (manager === "pnpm") return dependencyField === "devDependencies" ? ["add", "-D", spec] : ["add", spec];
   if (manager === "yarn") return dependencyField === "devDependencies" ? ["add", "--dev", spec] : ["add", spec];
   return dependencyField === "devDependencies" ? ["install", spec, "--save-dev"] : ["install", spec, "--save"];

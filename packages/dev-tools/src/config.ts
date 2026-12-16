@@ -161,7 +161,7 @@ export function validateDeploySelection(
   }
   if (config.workflowRef === undefined) {
     errors.push(
-      'deploy requires workflowRef. Use "main" to follow the protected default branch, "deploy-vN" to pin the current contract, or "deploy-static-vN" only for a frozen static caller.',
+      'deploy requires workflowRef. Use "main".',
     );
   } else if (!workflowRefPattern(manifest).test(config.workflowRef)) {
     errors.push(`workflowRef "${config.workflowRef}" is not a supported ref.`);
@@ -172,13 +172,21 @@ export function validateDeploySelection(
 export function selectedNpmPackages(
   manifest: CapabilityManifest,
   selected: ReadonlySet<string>,
-): Array<{ id: string; packageName: string; version: string; dependencyField: "dependencies" | "devDependencies"; status: "unpublished" | "available" }> {
+): Array<{
+  id: string;
+  packageName: string;
+  version: string;
+  dependencyField: "dependencies" | "devDependencies";
+  status: "unpublished" | "available";
+  sourceUrl?: string;
+}> {
   const packages: Array<{
     id: string;
     packageName: string;
     version: string;
     dependencyField: "dependencies" | "devDependencies";
     status: "unpublished" | "available";
+    sourceUrl?: string;
   }> = [];
   for (const capability of manifest.capabilities) {
     if (!selected.has(capability.id) || capability.distribution.mechanism !== "npm") continue;
@@ -188,6 +196,7 @@ export function selectedNpmPackages(
       version: capability.version,
       dependencyField: capability.distribution.dependencyField,
       status: capability.distribution.status,
+      ...(capability.distribution.sourceUrl === undefined ? {} : { sourceUrl: capability.distribution.sourceUrl }),
     });
   }
   return packages;

@@ -81,9 +81,9 @@ describe("framework deploy enable", () => {
   });
 
   it("renders a pinned caller without inputs", () => {
-    const rendered = renderDeployCaller({ repository: "Clain-Apps/App-Framework", workflowRef: "deploy-v1" });
+    const rendered = renderDeployCaller({ repository: "Clain-Apps/App-Framework", workflowRef: "main" });
     const parsed = parse(rendered) as { jobs: { deploy: { uses: string; with?: unknown } } };
-    expect(parsed.jobs.deploy.uses).toBe("Clain-Apps/App-Framework/.github/workflows/deploy.yml@deploy-v1");
+    expect(parsed.jobs.deploy.uses).toBe("Clain-Apps/App-Framework/.github/workflows/deploy.yml@main");
     expect(parsed.jobs.deploy.with).toBeUndefined();
   });
 });

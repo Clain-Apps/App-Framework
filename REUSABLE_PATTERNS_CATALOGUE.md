@@ -117,14 +117,14 @@ Use is **core** when every application of that kind should consider it, and **op
 
 ### Realtime transport
 
-- Purpose: Typed messages, connection lifecycle, reconnect, subscriptions, and server events. Game rules stay in the application.
+- Purpose: Optional reusable TypeScript WebSocket module using Socket.IO. Type-safe messaging, event broadcasting, rooms, authentication, and automatic reconnection, so an application can add real-time behaviour without rebuilding the communication layer. Product events and rules stay in the application. TODO: implement this module later. It is not built yet.
 - Category: package
 - Location: no package yet
 - Status: proposed
 - Use: optional
 - Priority: next
-- Adoption: None until a package exists. Extract it from a working application rather than designing it in isolation.
-- Dependencies: none
+- Adoption: None until a package exists. Applications turn it on only when they need real-time messaging.
+- Dependencies: Socket.IO
 
 ### Background jobs
 
@@ -240,25 +240,25 @@ Use is **core** when every application of that kind should consider it, and **op
 
 ### Application deployment
 
-- Purpose: Build the caller and sync its output into `/all-apps/<app-name>/`, keeping that folder's `data/`. Profiles are `static`, `node`, and `next-standalone`. Server profiles restart a systemd unit and curl a health-check URL. Host, user, and path are hard-coded.
+- Purpose: Build the caller, sync it into `/all-apps/<app-name>/`, and serve it at `https://<app-name>.clain.au`. A `start` script means a server on `PORT`. No `start` script means a static site. `https://clain.au` redirects to `https://apphub.clain.au`.
 - Category: standard
-- Location: `.github/workflows/deploy.yml`, called as `Clain-Apps/App-Framework/.github/workflows/deploy.yml@deploy-v1` or `@main`. `.github/workflows/deploy-static.yml@main` is a static compatibility wrapper. The frozen tag `deploy-static-v1` is not moved.
+- Location: `.github/workflows/deploy.yml`, called as `Clain-Apps/App-Framework/.github/workflows/deploy.yml@main`.
 - Status: implemented
 - Use: core
 - Priority: now
-- Adoption: Configure a deploy profile in `framework.config.json`, then run `framework deploy enable --dry-run`. Adopt and setup never write a caller. An existing legacy workflow is archived to `.github/workflow-archive/` only with `--approve-switch`. Production callers pin `@deploy-v1`. A `main` ref follows the protected default branch. Existing `deploy-static.yml` callers can keep that wrapper at `@main` or move to `deploy.yml`.
-- Dependencies: organisation secret `VPS_SSH_KEY`, plus the caller's build profile. Server profiles also need a systemd unit and a health-check URL. Caddy stays outside this workflow.
+- Adoption: Set `"workflowRef": "main"` and run `framework deploy enable`. The application sets no deploy settings.
+- Dependencies: organisation secret `VPS_SSH_KEY`. The workflow installs and configures Caddy.
 
 ### Package release
 
-- Purpose: Version the framework packages independently with Changesets. Publish is skipped until the npm scope is confirmed. One package does not force the others to the same version.
+- Purpose: Attach each new framework package version to a GitHub Release so applications can install it.
 - Category: standard
-- Location: `.github/workflows/release.yml` and `.changeset/config.json`
+- Location: `.github/workflows/packages.yml`
 - Status: implemented
 - Use: core
 - Priority: now
-- Adoption: Applications do not call this workflow, and `framework-setup` rejects it in `framework.config.json`. They adopt a package by bumping a published version after `framework-check` reports it. Publication is blocked while `scopeConfirmed` is false.
-- Dependencies: Changesets
+- Adoption: Applications do not call this workflow. They install the GitHub Release file named in `capabilities/manifest.json`.
+- Dependencies: none
 
 ### CI pipeline
 

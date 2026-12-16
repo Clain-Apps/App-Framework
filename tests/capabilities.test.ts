@@ -15,7 +15,6 @@ const operationalFiles = [
   "docs/consumer-contract.md",
   "REUSABLE_PATTERNS_CATALOGUE.md",
   ".github/workflows/deploy.yml",
-  ".github/workflows/deploy-static.yml",
   "framework.scope.json",
   "capabilities/manifest.json",
 ];
@@ -23,7 +22,7 @@ const operationalFiles = [
 describe("capability contract", () => {
   const loaded = loadCapabilityManifest();
 
-  it("matches the implemented catalogue and the unpublished npm scope", () => {
+  it("matches the implemented catalogue and the GitHub Release packages", () => {
     const catalogue = readFileSync(path.join(root, "REUSABLE_PATTERNS_CATALOGUE.md"), "utf8");
     const patterns = catalogue.split("## Former requirement index")[0] ?? "";
     const implemented = patterns
@@ -39,22 +38,35 @@ describe("capability contract", () => {
     const scope = JSON.parse(readFileSync(path.join(root, "framework.scope.json"), "utf8")) as { scopeConfirmed: boolean };
     expect(scope.scopeConfirmed).toBe(false);
     for (const capability of loaded.manifest.capabilities) {
-      if (capability.distribution.mechanism === "npm") expect(capability.distribution.status).toBe("unpublished");
+      if (capability.distribution.mechanism === "npm") {
+        expect(capability.distribution.status).toBe("available");
+        expect(capability.distribution.sourceUrl).toMatch(
+          /^https:\/\/github\.com\/Clain-Apps\/App-Framework\/releases\/download\//,
+        );
+      }
     }
-    expect(loaded.manifest.capabilities.find((capability) => capability.id === "deploy")?.version).toBe("deploy-v1");
+    expect(loaded.manifest.capabilities.find((capability) => capability.id === "deploy")?.version).toBe("main");
   });
 
-  it("rejects a manifest that marks a package available before the scope is confirmed", () => {
+  it("rejects a package marked available without a GitHub Release while the npm scope is unconfirmed", () => {
     const scope = JSON.parse(readFileSync(path.join(root, "framework.scope.json"), "utf8")) as unknown;
     const flipped: CapabilityManifest = {
       ...loaded.manifest,
       capabilities: loaded.manifest.capabilities.map((capability) =>
         capability.distribution.mechanism === "npm"
-          ? { ...capability, distribution: { ...capability.distribution, status: "available" } }
+          ? {
+              ...capability,
+              distribution: {
+                mechanism: "npm",
+                status: "available",
+                packageName: capability.distribution.packageName,
+                dependencyField: capability.distribution.dependencyField,
+              },
+            }
           : capability,
       ),
     };
-    expect(() => assertScopeAgreement(flipped, scope)).toThrow(/not confirmed/);
+    expect(() => assertScopeAgreement(flipped, scope)).toThrow(/sourceUrl/);
   });
 
   it("documents the App-Template integration contract with the current organisation", () => {
@@ -63,11 +75,9 @@ describe("capability contract", () => {
     expect(contract).toContain("framework adopt");
     expect(contract).toContain("framework.config.json");
     expect(contract).toContain("uses: Clain-Apps/App-Framework/.github/workflows/deploy.yml@main");
-    expect(contract).toContain("uses: Clain-Apps/App-Framework/.github/workflows/deploy.yml@deploy-v1");
-    expect(contract).toContain("uses: Clain-Apps/App-Framework/.github/workflows/deploy-static.yml@deploy-static-v1");
     expect(contract).toContain("# managed-by: @app-framework/dev-tools deploy");
     expect(contract).toContain("/all-apps/<app-name>/");
-    expect(contract).toContain("scopeConfirmed");
+    expect(contract).toContain("GitHub Release");
     for (const relative of operationalFiles) {
       expect(readFileSync(path.join(root, relative), "utf8"), relative).not.toContain("daniel-clain");
     }

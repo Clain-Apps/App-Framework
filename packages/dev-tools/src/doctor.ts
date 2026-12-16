@@ -139,11 +139,16 @@ async function inspectSelection(
         status: "configuration-drift",
         message: `${capability.distribution.packageName} is selected and available but not installed.`,
       });
+    } else if (installed !== capability.version) {
+      findings.push({
+        status: "update-available",
+        message: `${capability.distribution.packageName}  ${installed} → ${capability.version}`,
+      });
     }
   }
 
   const names = selectedNpmPackages(loaded.manifest, selected)
-    .filter((entry) => entry.status === "available")
+    .filter((entry) => entry.status === "available" && entry.sourceUrl === undefined)
     .map((entry) => entry.packageName);
   const installedNames: string[] = [];
   for (const name of names) {

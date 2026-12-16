@@ -95,6 +95,7 @@ export async function addModule(options: AddOptions): Promise<SetupResult> {
       version: capability.version,
       dependencyField: capability.distribution.dependencyField,
       distributionStatus: capability.distribution.status,
+      ...(capability.distribution.sourceUrl === undefined ? {} : { sourceUrl: capability.distribution.sourceUrl }),
       dependencies: capability.dependencies,
       packageJson: workspace.workspace.packageJson,
       manager: manager?.name,

@@ -162,6 +162,7 @@ function planSelectedPackages(
       version: entry.version,
       dependencyField: entry.dependencyField,
       distributionStatus: entry.status,
+      ...(entry.sourceUrl === undefined ? {} : { sourceUrl: entry.sourceUrl }),
       dependencies: capability?.dependencies ?? [],
       packageJson,
       manager,

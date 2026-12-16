@@ -4,7 +4,7 @@
 #
 # Conventions, applied to every app:
 # - Name: the repository name. Files go to /all-apps/<name>/ and the app is
-#   served at https://<name>.clain.au. AppHub is also served at https://clain.au.
+#   served at https://<name>.clain.au. https://clain.au redirects to https://apphub.clain.au.
 # - Package manager: from the lockfile (pnpm, yarn, or npm).
 # - Node.js: .nvmrc or .node-version when present, otherwise 22.
 # - Build: the package.json "build" script when there is one.
@@ -50,7 +50,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test -n "${VPS_SSH_KEY:-}" || { echo "Set the VPS_SSH_KEY organisation secret."; exit 1; }
+          test -n "${VPS_SSH_KEY:-}" || { echo "This repository did not receive the VPS_SSH_KEY organisation secret. Grant that secret to this repository. On GitHub Free, a secret limited to public repositories is available only to public repositories."; exit 1; }
           test -f package.json || { echo "package.json is missing."; exit 1; }
           app_name="${GITHUB_REPOSITORY#*/}"
           if [[ ! "${app_name}" =~ ^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?$ ]]; then
@@ -165,10 +165,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          home_hosts=
-          if [[ "${APP_NAME}" == "${HOME_APP}" ]]; then home_hosts="${DOMAIN}, www.${DOMAIN}, http://${VPS_HOST}, "; fi
           ${SSH_COMMAND} "${VPS_USER}@${VPS_HOST}" \
-            "APP_NAME='${APP_NAME}' APP_DIRECTORY='${APP_DIRECTORY}' APP_KIND='${APP_KIND}' SITE_ADDRESSES='${home_hosts}${HOST_NAME}' bash -s" <<'REMOTE'
+            "APP_NAME='${APP_NAME}' APP_DIRECTORY='${APP_DIRECTORY}' APP_KIND='${APP_KIND}' HOST_NAME='${HOST_NAME}' HOME_APP='${HOME_APP}' DOMAIN='${DOMAIN}' VPS_HOST='${VPS_HOST}' bash -s" <<'REMOTE'
           set -euo pipefail
           exec 9>/var/lock/all-apps-deploy.lock
           flock 9
@@ -222,14 +220,24 @@ jobs:
               fi
               sleep 1
             done
-            printf '%s {\n\treverse_proxy 127.0.0.1:%s\n}\n' "${SITE_ADDRESSES}" "${port}" > "${site_file}"
+            if [[ "${APP_NAME}" == "${HOME_APP}" ]]; then
+              printf '%s {\n\treverse_proxy 127.0.0.1:%s\n}\n%s, www.%s, http://%s {\n\tredir https://%s{uri} permanent\n}\n' \
+                "${HOST_NAME}" "${port}" "${DOMAIN}" "${DOMAIN}" "${VPS_HOST}" "${HOST_NAME}" > "${site_file}"
+            else
+              printf '%s {\n\treverse_proxy 127.0.0.1:%s\n}\n' "${HOST_NAME}" "${port}" > "${site_file}"
+            fi
           else
             if [[ -f "${unit_file}" ]]; then
               systemctl disable --now "${APP_NAME}.service" || true
               rm -f "${unit_file}"
               systemctl daemon-reload
             fi
-            printf '%s {\n\troot * %s\n\ttry_files {path} {path}.html {path}/index.html\n\tfile_server\n}\n' "${SITE_ADDRESSES}" "${APP_DIRECTORY}" > "${site_file}"
+            if [[ "${APP_NAME}" == "${HOME_APP}" ]]; then
+              printf '%s {\n\troot * %s\n\ttry_files {path} {path}.html {path}/index.html\n\tfile_server\n}\n%s, www.%s, http://%s {\n\tredir https://%s{uri} permanent\n}\n' \
+                "${HOST_NAME}" "${APP_DIRECTORY}" "${DOMAIN}" "${DOMAIN}" "${VPS_HOST}" "${HOST_NAME}" > "${site_file}"
+            else
+              printf '%s {\n\troot * %s\n\ttry_files {path} {path}.html {path}/index.html\n\tfile_server\n}\n' "${HOST_NAME}" "${APP_DIRECTORY}" > "${site_file}"
+            fi
           fi
 
           printf '%s\n' '# Managed by the App-Framework deploy workflow. Each app has a file in /etc/caddy/sites.' 'import /etc/caddy/sites/*.caddy' > /etc/caddy/Caddyfile
@@ -271,10 +279,19 @@ jobs:
           for attempt in $(seq 1 30); do
             if curl -sS -o /dev/null --max-time 10 "https://${HOST_NAME}/"; then
               echo "Live at https://${HOST_NAME}"
-              exit 0
+              if [[ "${APP_NAME}" != "${HOME_APP}" ]]; then exit 0; fi
+              redirect="$(curl -sSI --max-time 10 "https://${DOMAIN}/" | tr -d '\r' || true)"
+              if printf '%s\n' "${redirect}" | grep -qi "^location: https://${HOST_NAME}"; then
+                echo "https://${DOMAIN} redirects to https://${HOST_NAME}"
+                exit 0
+              fi
             fi
             sleep 3
           done
+          if [[ "${APP_NAME}" == "${HOME_APP}" ]]; then
+            echo "https://${HOST_NAME} is live, but https://${DOMAIN} did not redirect to it."
+            exit 1
+          fi
           echo "https://${HOST_NAME} did not answer over HTTPS. Read journalctl -u caddy on the server."
           exit 1
 

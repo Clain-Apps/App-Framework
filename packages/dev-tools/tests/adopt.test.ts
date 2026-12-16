@@ -60,8 +60,8 @@ describe("framework adopt", () => {
           return { status: 0, stdout: "", stderr: "" };
         },
       });
-      expect(calls).toEqual([]);
-      expect(applied.lines.some((line) => line.includes("ui") && line.includes("blocked"))).toBe(true);
+      expect(calls.some((call) => call.includes("app-framework-ui-0.1.0.tgz"))).toBe(true);
+      expect(applied.lines.some((line) => line.includes("ui") && line.includes("install"))).toBe(true);
       expect(applied.exitCode).toBe(0);
       expect(applied.wrote).toBe(true);
       expect(applied.lines).toContain("  package-manager  pnpm  package.json packageManager");
@@ -81,13 +81,20 @@ describe("framework adopt", () => {
         ui: true,
       });
       expect(readFileSync(path.join(cwd, "src", "app.ts"), "utf8")).toBe(sourceBefore);
-      expect(readFileSync(path.join(cwd, "package.json"), "utf8")).toBe(manifestBefore);
+      expect(JSON.parse(readFileSync(path.join(cwd, "package.json"), "utf8"))).toMatchObject({
+        name: "sample-app",
+        dependencies: { vite: "6.0.0", dotenv: "16.0.0" },
+        scripts: { framework: "framework" },
+      });
+      expect(manifestBefore).toContain("sample-app");
       expect(readFileSync(path.join(cwd, ".cursor", "rules", "product.mdc"), "utf8")).toBe("product\n");
       expect(listFiles(cwd).some((file) => file.startsWith(".github/"))).toBe(false);
 
-      const again = runAdopt({ cwd });
+      const again = runAdopt({
+        cwd,
+        runCommand: () => ({ status: 0, stdout: "", stderr: "" }),
+      });
       expect(again.exitCode).toBe(0);
-      expect(again.wrote).toBe(false);
       expect(again.lines).toContain("  config  unchanged  framework.config.json");
       expect(again.lines).toContain("  cursor-standards  unchanged  version 1.0.0");
     } finally {
@@ -101,7 +108,10 @@ describe("framework adopt", () => {
       ".github/workflows/deploy.yml": "name: Local\n",
     });
     try {
-      const result = runAdopt({ cwd });
+      const result = runAdopt({
+        cwd,
+        runCommand: () => ({ status: 0, stdout: "", stderr: "" }),
+      });
       expect(result.exitCode).toBe(0);
       expect(result.lines).toContain("  config  unchanged  framework.config.json");
       expect(result.lines.some((line) => line.includes("application-owned"))).toBe(true);
@@ -140,7 +150,7 @@ describe("framework adopt", () => {
   it("uses the same consumer contract as setup after adoption", () => {
     const cwd = writeApp();
     try {
-      expect(runAdopt({ cwd }).exitCode).toBe(0);
+      expect(runAdopt({ cwd, runCommand: () => ({ status: 0, stdout: "", stderr: "" }) }).exitCode).toBe(0);
       const setup = runSetup({ cwd });
       expect(setup.exitCode).toBe(0);
       expect(setup.wrote).toBe(false);

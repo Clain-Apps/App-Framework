@@ -17,6 +17,7 @@ export type NpmDistribution = {
   status: "unpublished" | "available";
   packageName: string;
   dependencyField: "dependencies" | "devDependencies";
+  sourceUrl?: string;
 };
 
 export type Distribution =
@@ -136,8 +137,12 @@ export function assertScopeAgreement(manifest: CapabilityManifest, scope: unknow
     if (!capability.distribution.packageName.startsWith(`${scope.npmScope}/`)) {
       throw new Error(`${capability.id} must use the npm scope ${scope.npmScope}.`);
     }
-    if (scope.scopeConfirmed !== true && capability.distribution.status !== "unpublished") {
-      throw new Error(`${capability.id} is marked ${capability.distribution.status} while the npm scope is not confirmed.`);
+    if (
+      scope.scopeConfirmed !== true &&
+      capability.distribution.status === "available" &&
+      capability.distribution.sourceUrl === undefined
+    ) {
+      throw new Error(`${capability.id} needs a GitHub Release sourceUrl while the npm scope is not confirmed.`);
     }
   }
 }
@@ -339,12 +344,20 @@ function readDistribution(value: unknown, label: string, errors: string[]): Dist
       errors.push(`${label}.distribution.dependencyField must be dependencies or devDependencies.`);
       return undefined;
     }
-    return {
+    const distribution: NpmDistribution = {
       mechanism: "npm",
       status: value.status,
       packageName: value.packageName,
       dependencyField: value.dependencyField,
     };
+    if (value.sourceUrl !== undefined) {
+      if (typeof value.sourceUrl !== "string" || !value.sourceUrl.startsWith("https://github.com/")) {
+        errors.push(`${label}.distribution.sourceUrl must be an https GitHub Release address.`);
+        return undefined;
+      }
+      distribution.sourceUrl = value.sourceUrl;
+    }
+    return distribution;
   }
   if (
     value.mechanism === "file-sync" ||

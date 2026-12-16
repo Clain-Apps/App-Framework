@@ -1,4 +1,3 @@
-import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -7,7 +6,6 @@ import { parse } from "yaml";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const workflow = readFileSync(path.join(root, ".github/workflows/deploy.yml"), "utf8");
-const wrapper = readFileSync(path.join(root, ".github/workflows/deploy-static.yml"), "utf8");
 const manifest = JSON.parse(readFileSync(path.join(root, "capabilities/manifest.json"), "utf8")) as {
   templateRepository: string;
 };
@@ -43,23 +41,7 @@ describe("application deployment workflow", () => {
     expect(workflow).toContain("reverse_proxy 127.0.0.1:");
     expect(workflow).toContain("file_server");
     expect(workflow).toContain("import /etc/caddy/sites/*.caddy");
-  });
-});
-
-describe("static compatibility wrapper", () => {
-  const document = parse(wrapper) as { jobs?: { deploy?: { uses?: string } } };
-
-  it("calls the canonical workflow", () => {
-    expect(document.jobs?.deploy?.uses).toBe("Clain-Apps/App-Framework/.github/workflows/deploy.yml@main");
-  });
-});
-
-describe("deploy tag procedure", () => {
-  it("prints the deploy-v1 commands and does not create a tag", () => {
-    const result = spawnSync(process.execPath, [path.join(root, "scripts", "verify-deploy-tag.mjs")], {
-      cwd: root,
-      encoding: "utf8",
-    });
-    expect(result.status, result.stderr).toBe(0);
+    expect(workflow).toContain("redir https://");
+    expect(workflow).toContain("apphub.clain.au");
   });
 });

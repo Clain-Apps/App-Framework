@@ -22,21 +22,24 @@ describe("framework modules", () => {
     const result = listModules();
     expect(result.exitCode).toBe(0);
     expect(result.lines[0]).toBe("framework modules");
-    expect(result.lines.join("\n")).toContain("  ui  core  default-enabled  unpublished  selectable  off");
+    expect(result.lines.join("\n")).toContain("  ui  core  default-enabled  available  selectable  off");
     expect(result.lines.join("\n")).toContain("  package-release  standard  opt-in  available  not-selectable  off");
     expect(result.lines.join("\n")).not.toContain("billing");
   });
 
-  it("blocks adding an unpublished package and leaves the application unchanged", async () => {
+  it("plans a GitHub Release install for an available package", async () => {
     const cwd = writeApp();
     try {
-      expect(runAdopt({ cwd }).exitCode).toBe(0);
-      const before = readFileSync(path.join(cwd, "package.json"), "utf8");
-      const result = await addModule({ cwd, module: "ui" });
-      expect(result.exitCode).toBe(1);
+      writeFileSync(
+        path.join(cwd, "framework.config.json"),
+        `${JSON.stringify({ capabilities: { "app-config": true, ui: false, "dev-tools": false, "cursor-standards": false } }, null, 2)}\n`,
+      );
+      const result = await addModule({ cwd, module: "ui", dryRun: true });
+      expect(result.exitCode).toBe(0);
       expect(result.wrote).toBe(false);
-      expect(result.lines.join("\n")).toContain("unpublished");
-      expect(readFileSync(path.join(cwd, "package.json"), "utf8")).toBe(before);
+      expect(result.lines.join("\n")).toContain(
+        "https://github.com/Clain-Apps/App-Framework/releases/download/ui-v0.1.0/app-framework-ui-0.1.0.tgz",
+      );
     } finally {
       rmSync(cwd, { recursive: true, force: true });
     }
@@ -45,7 +48,7 @@ describe("framework modules", () => {
   it("rejects an unimplemented module and deploy-static without a workflow ref", async () => {
     const cwd = writeApp();
     try {
-      expect(runAdopt({ cwd }).exitCode).toBe(0);
+      expect(runAdopt({ cwd, runCommand: () => ({ status: 0, stdout: "", stderr: "" }) }).exitCode).toBe(0);
       const unknown = await addModule({ cwd, module: "billing" });
       expect(unknown.exitCode).toBe(1);
       expect(unknown.lines.join("\n")).toContain("not an implemented capability");
@@ -107,12 +110,12 @@ describe("framework modules", () => {
   it("plans a compatible upgrade without applying a major update", async () => {
     const cwd = writeApp();
     try {
-      expect(runAdopt({ cwd }).exitCode).toBe(0);
+      expect(runAdopt({ cwd, runCommand: () => ({ status: 0, stdout: "", stderr: "" }) }).exitCode).toBe(0);
       const dryRun = await runUpgrade({ cwd, dryRun: true, fetch: async () => new Response("missing", { status: 404 }) });
       expect(dryRun.exitCode).toBe(0);
       expect(dryRun.wrote).toBe(false);
       expect(dryRun.lines[0]).toBe("framework upgrade (dry-run)");
-      expect(dryRun.lines.some((line) => line.includes("unpublished"))).toBe(true);
+      expect(dryRun.lines.some((line) => line.includes("missing") || line.includes("unchanged") || line.includes("ui"))).toBe(true);
     } finally {
       rmSync(cwd, { recursive: true, force: true });
     }

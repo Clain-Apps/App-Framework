@@ -50,8 +50,8 @@ describe("framework-setup", () => {
     const logs: string[] = [];
     expect(runSetupCli(["--list"], (line) => logs.push(line))).toBe(0);
     const report = logs.join("\n");
-    expect(report).toContain("  ui  core  default-enabled  unpublished  selectable");
-    expect(report).toContain("  app-config  core  mandatory  unpublished  selectable");
+    expect(report).toContain("  ui  core  default-enabled  available  selectable");
+    expect(report).toContain("  app-config  core  default-enabled  available  selectable");
     expect(report).toContain("  package-release  standard  opt-in  available  not-selectable");
     expect(report).not.toContain("billing");
   });
@@ -72,11 +72,11 @@ describe("framework-setup", () => {
       expect(applied.wrote).toBe(true);
       expect(applied.lines).toEqual([
         "framework-setup",
-        "  app-config  blocked  @app-framework/app-config@0.1.0 is unpublished. No dependency was added.",
+        "  app-config  manual  https://github.com/Clain-Apps/App-Framework/releases/download/app-config-v0.1.0/app-framework-app-config-0.1.0.tgz is available. framework adopt installs it with the application's package manager. Setup leaves package.json unchanged.",
         "  cursor-standards  write  .cursor/rules/framework version 1.0.0",
         "  deploy  pending  Run framework deploy enable to write .github/workflows/deploy.yml. Adoption does not deploy.",
-        "  dev-tools  blocked  @app-framework/dev-tools@0.1.0 is unpublished and requires semver. No dependency was added.",
-        "  ui  blocked  @app-framework/ui@0.1.0 is unpublished. No dependency was added.",
+        "  dev-tools  manual  https://github.com/Clain-Apps/App-Framework/releases/download/dev-tools-v0.1.1/app-framework-dev-tools-0.1.1.tgz is available. framework adopt installs it with the application's package manager. Setup leaves package.json unchanged.",
+        "  ui  manual  https://github.com/Clain-Apps/App-Framework/releases/download/ui-v0.1.0/app-framework-ui-0.1.0.tgz is available. framework adopt installs it with the application's package manager. Setup leaves package.json unchanged.",
       ]);
 
       const rules = ruleNames().map((name) => `.cursor/rules/framework/${name}`);
@@ -162,7 +162,7 @@ describe("framework-setup", () => {
   });
 
   it("leaves an application-owned deploy workflow in place", () => {
-    const cwd = writeApp({ workflowRef: "deploy-static-v1" });
+    const cwd = writeApp({ workflowRef: "main" });
     const owned = "name: Local\n";
     try {
       mkdirSync(path.join(cwd, ".github", "workflows"), { recursive: true });
@@ -187,8 +187,8 @@ describe("framework-setup", () => {
         message: "billing is not an implemented capability.",
       },
       {
-        config: { capabilities: { "app-config": false } },
-        message: "app-config is mandatory.",
+        config: { capabilities: { "app-config": true, billing: true } },
+        message: "billing is not an implemented capability.",
       },
       {
         config: { capabilities: { "app-config": true, "package-release": true } },
@@ -247,7 +247,7 @@ describe("framework-setup", () => {
   it("renders a caller without inputs and names a published package without installing it", () => {
     const rendered = renderDeployCaller({
       repository: "Clain-Apps/App-Framework",
-      workflowRef: "deploy-static-v1",
+      workflowRef: "main",
     });
     const parsed = parse(rendered) as {
       jobs: {
@@ -259,7 +259,7 @@ describe("framework-setup", () => {
       };
     };
     expect(parsed.jobs.deploy.uses).toBe(
-      "Clain-Apps/App-Framework/.github/workflows/deploy-static.yml@deploy-static-v1",
+      "Clain-Apps/App-Framework/.github/workflows/deploy.yml@main",
     );
     expect(parsed.jobs.deploy.with).toBeUndefined();
     expect(parsed.jobs.deploy.secrets).toEqual({
@@ -275,7 +275,7 @@ describe("framework-setup", () => {
     expect(manual).toEqual({
       status: "manual",
       message:
-        "@app-framework/ui@0.1.0 is available. framework adopt installs it with the application's package manager. Setup leaves package.json unchanged.",
+        "https://github.com/Clain-Apps/App-Framework/releases/download/ui-v0.1.0/app-framework-ui-0.1.0.tgz is available. framework adopt installs it with the application's package manager. Setup leaves package.json unchanged.",
     });
   });
 

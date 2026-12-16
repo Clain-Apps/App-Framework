@@ -1,39 +1,43 @@
 # App-Framework
 
-The shared source for application packages, Cursor standards, and the application deployment workflow used across [Clain-Apps](https://github.com/Clain-Apps). An improvement is made here once. Each application adopts it by a version, a standards pin, or a workflow reference.
+Shared packages, Cursor standards, and the deploy workflow for Clain-Apps applications. Solve a generic problem here once. Applications install the result. They do not copy it.
 
-[App-Template](https://github.com/Clain-Apps/App-Template) assembles a bootable application: the landing page, product configuration, and a thin caller for the shared workflow. This repository does not depend on App-Template.
+[App-Template](https://github.com/Clain-Apps/App-Template) is the Next.js starter. This repository does not contain a starter app.
 
-Applications install the published packages. They do not clone this repository or copy its source. The intended npm scope is `@app-framework`, recorded in [`framework.scope.json`](framework.scope.json). `scopeConfirmed` is false: this machine is not logged into npm, and on 5 November 2026 the registry had no `@app-framework` or `@clain-apps` organisation. Nothing is published until that scope is confirmed. The adoption command, once the package is on the registry, is `npm exec --yes --package=@app-framework/dev-tools -- framework adopt`.
+## What an application uses
+
+`framework.config.json` lists every implemented module as on or off.
+
+| Module | What it does | How an app gets it |
+| --- | --- | --- |
+| `app-config` | Typed environment values | GitHub Release file |
+| `ui` | Shared interface elements | GitHub Release file |
+| `dev-tools` | `framework` CLI | GitHub Release file |
+| `cursor-standards` | Shared Cursor rules | `framework adopt` |
+| `deploy` | Shared deploy workflow | `workflowRef: "main"` |
+
+Packages are published as GitHub Release files by `.github/workflows/packages.yml`. The npm registry is unused.
+
+```bash
+pnpm add https://github.com/Clain-Apps/App-Framework/releases/download/app-config-v0.1.0/app-framework-app-config-0.1.0.tgz
+pnpm add -D https://github.com/Clain-Apps/App-Framework/releases/download/dev-tools-v0.1.1/app-framework-dev-tools-0.1.1.tgz
+```
+
+## Deploy
+
+Every application calls the same workflow and passes only `VPS_SSH_KEY`:
+
+```yaml
+uses: Clain-Apps/App-Framework/.github/workflows/deploy.yml@main
+```
+
+The workflow builds the app, copies it to `/all-apps/<repository-name>/`, and serves it at `https://<repository-name>.clain.au`. A `start` script means a server on `PORT`. No `start` script means a static site. `https://clain.au` redirects to `https://apphub.clain.au`.
 
 ## Develop
-
-These commands are for Framework contributors. Applications do not build a checkout or use `npm link`.
-
-Node.js 24 is the supported LTS line (`.nvmrc`). The packages also run on Node.js 22 or newer. pnpm is pinned with `packageManager` to 12.15.0.
 
 ```bash
 pnpm install
 pnpm check
 ```
 
-`pnpm check` typechecks, lints, runs unit tests, builds, and checks the published files. `pnpm changeset` records a change against only the packages that changed.
-
-## Deploy
-
-Every application calls the same workflow:
-
-```yaml
-uses: Clain-Apps/App-Framework/.github/workflows/deploy.yml@deploy-v1
-```
-
-A change on `main` applies on the next deployment for callers that follow `main`. Production callers pin `deploy-v1`. The workflow stays in this repository. Host, user, and `/all-apps` are fixed in the shared workflow. The only organisation secret is `VPS_SSH_KEY`. Each application is synced into `/all-apps/<repository-name>/` and served at `https://<repository-name>.clain.au` through Caddy, which the workflow sets up. AppHub is also served at `https://clain.au`. Applications set no deploy settings: an app with a `start` script runs as a service on `PORT`, and any other app is served from `out/`, `dist/`, or `build/`. The caller and the checks are in [`docs/consumer-contract.md`](docs/consumer-contract.md).
-
-## Read next
-
-- [`docs/PROJECT-DEFINITION.md`](docs/PROJECT-DEFINITION.md) — what this repository is, what it leaves to App-Template and to applications, and how updates reach an application.
-- [`docs/consumer-contract.md`](docs/consumer-contract.md) — `framework.config.json`, `framework adopt`, and the deployment caller App-Template should use.
-- [`docs/architecture.md`](docs/architecture.md) — package boundaries, release rules, and the first-publication checklist.
-- [`REUSABLE_PATTERNS_CATALOGUE.md`](REUSABLE_PATTERNS_CATALOGUE.md) — the inventory of recurring patterns. A row is not an implemented capability.
-- [`capabilities/manifest.json`](capabilities/manifest.json) — the machine-readable contract for implemented capabilities.
-- [`AGENTS.md`](AGENTS.md) — how to decide whether a request belongs in this repository.
+Read [`AGENTS.md`](AGENTS.md) before adding a module. The consumer contract is [`docs/consumer-contract.md`](docs/consumer-contract.md). The catalogue of possible future modules is [`REUSABLE_PATTERNS_CATALOGUE.md`](REUSABLE_PATTERNS_CATALOGUE.md). A catalogue row is not installable until it is in the manifest.
