@@ -7,10 +7,10 @@
     {
       "id": "ui",
       "catalogue": "UI primitives and design tokens",
-      "purpose": "Tag-styled af-theme, af-heading, and af-panel elements, plus the shared colour, space, and type tokens.",
+      "purpose": "Tag-styled af-theme, af-heading, and af-panel elements, plus shared tokens, derived colour palettes, and base form styles.",
       "location": "packages/ui",
       "type": "core",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "dependencies": [],
       "configurationSchema": null,
       "integration": "Install the GitHub Release file. Import @app-framework/ui and @app-framework/ui/styles.css from a client component and call defineAppElements() inside useEffect.",
@@ -25,7 +25,7 @@
         "status": "available",
         "packageName": "@app-framework/ui",
         "dependencyField": "dependencies",
-        "sourceUrl": "https://github.com/Clain-Apps/App-Framework/releases/download/ui-v0.1.0/app-framework-ui-0.1.0.tgz"
+        "sourceUrl": "https://github.com/Clain-Apps/App-Framework/releases/download/ui-v0.2.0/app-framework-ui-0.2.0.tgz"
       }
     },
     {

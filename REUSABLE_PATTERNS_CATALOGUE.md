@@ -29,7 +29,7 @@ Use is **core** when every application of that kind should consider it, and **op
 
 ### UI primitives and design tokens
 
-- Purpose: Tag-styled `af-theme`, `af-heading`, and `af-panel`, plus spacing, measure, type, and colour custom properties. Product branding stays in the application. Tabs, accordions, graphs, calendars, modals, menus, routing, and animation are not in this package.
+- Purpose: Tag-styled `af-theme`, `af-heading`, and `af-panel`, plus shared tokens for typography, spacing, colour, sizing, and breakpoints. Palettes are derived from root colours with `color-mix()`. Buttons, inputs, and forms inside `af-theme` use those tokens. Product branding stays in the application through token overrides. Tabs, accordions, graphs, calendars, modals, menus, routing, and animation are not in this package.
 - Category: package
 - Location: `packages/ui` (`@app-framework/ui` and `@app-framework/ui/styles.css`)
 - Status: implemented
@@ -682,7 +682,7 @@ Use is **core** when every application of that kind should consider it, and **op
 
 ### Landing page and conversion
 
-- Purpose: The starter's generic first page, and any later marketing page. There is no shared marketing interface. This repository does not build a landing page.
+- Purpose: The starter's first page is a demo of the Framework interface elements and styles. A new application replaces that demo with its own product. This repository does not build a landing page.
 - Category: candidate
 - Location: App-Template for the starter page
 - Status: deferred

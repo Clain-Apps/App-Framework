@@ -76,7 +76,7 @@ describe("framework-setup", () => {
         "  cursor-standards  write  .cursor/rules/framework version 1.0.0",
         "  deploy  pending  Run framework deploy enable to write .github/workflows/deploy.yml. Adoption does not deploy.",
         "  dev-tools  manual  https://github.com/Clain-Apps/App-Framework/releases/download/dev-tools-v0.1.1/app-framework-dev-tools-0.1.1.tgz is available. framework adopt installs it with the application's package manager. Setup leaves package.json unchanged.",
-        "  ui  manual  https://github.com/Clain-Apps/App-Framework/releases/download/ui-v0.1.0/app-framework-ui-0.1.0.tgz is available. framework adopt installs it with the application's package manager. Setup leaves package.json unchanged.",
+        "  ui  manual  https://github.com/Clain-Apps/App-Framework/releases/download/ui-v0.2.0/app-framework-ui-0.2.0.tgz is available. framework adopt installs it with the application's package manager. Setup leaves package.json unchanged.",
       ]);
 
       const rules = ruleNames().map((name) => `.cursor/rules/framework/${name}`);
@@ -275,7 +275,7 @@ describe("framework-setup", () => {
     expect(manual).toEqual({
       status: "manual",
       message:
-        "https://github.com/Clain-Apps/App-Framework/releases/download/ui-v0.1.0/app-framework-ui-0.1.0.tgz is available. framework adopt installs it with the application's package manager. Setup leaves package.json unchanged.",
+        "https://github.com/Clain-Apps/App-Framework/releases/download/ui-v0.2.0/app-framework-ui-0.2.0.tgz is available. framework adopt installs it with the application's package manager. Setup leaves package.json unchanged.",
     });
   });
 

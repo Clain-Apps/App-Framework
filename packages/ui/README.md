@@ -1,6 +1,6 @@
 # @app-framework/ui
 
-Base interface for App Framework applications: custom elements styled by tag name.
+Base interface for App Framework applications: custom elements styled by tag name, plus shared tokens and form styles.
 
 ```html
 <link rel="stylesheet" href="node_modules/@app-framework/ui/styles.css" />
@@ -14,7 +14,7 @@ Base interface for App Framework applications: custom elements styled by tag nam
 </script>
 ```
 
-`af-theme` sets light or dark color variables. `af-heading` exposes a heading level from 1 to 6. `af-panel` is a padded surface. Spacing, measure, type, and color live as custom properties in `styles.css`.
+`af-theme` sets light or dark colour variables. `af-heading` exposes a heading level from 1 to 6. `af-panel` is a padded surface and accepts `tone="muted"` or `tone="accent"`. Spacing, measure, type, breakpoints, and colour live as custom properties in `styles.css`. Palettes are derived from the root ink, paper, and accent colours with `color-mix()`. Buttons, inputs, and forms inside `af-theme` use those tokens. An application overrides a token on `af-theme` or `:root` when it needs its own look.
 
 See `examples/base.html` after `pnpm build`.
 
@@ -39,4 +39,4 @@ This package does not depend on Next.js or React. Do not add a React wrapper her
 
 Tabs, accordions, graphs, calendars, modals, menus, routing, and animation are not part of this version. Add an element here only when an application needs it. State stays on attributes, properties, and events.
 
-This package does not depend on the other framework packages. The package is not on the npm registry yet. Applications install the GitHub Release file `https://github.com/Clain-Apps/App-Framework/releases/download/ui-v0.1.0/app-framework-ui-0.1.0.tgz`. They do not copy this source tree.
+This package does not depend on the other framework packages. The package is not on the npm registry yet. Applications install the GitHub Release file `https://github.com/Clain-Apps/App-Framework/releases/download/ui-v0.2.0/app-framework-ui-0.2.0.tgz`. They do not copy this source tree.

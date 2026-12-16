@@ -13,7 +13,7 @@ List every implemented module as on or off:
     "cursor-standards": true,
     "deploy": true,
     "dev-tools": false,
-    "ui": false
+    "ui": true
   },
   "workflowRef": "main"
 }
@@ -27,7 +27,7 @@ Install a selected package from its GitHub Release file:
 
 ```bash
 pnpm add https://github.com/Clain-Apps/App-Framework/releases/download/app-config-v0.1.0/app-framework-app-config-0.1.0.tgz
-pnpm add https://github.com/Clain-Apps/App-Framework/releases/download/ui-v0.1.0/app-framework-ui-0.1.0.tgz
+pnpm add https://github.com/Clain-Apps/App-Framework/releases/download/ui-v0.2.0/app-framework-ui-0.2.0.tgz
 pnpm add -D https://github.com/Clain-Apps/App-Framework/releases/download/dev-tools-v0.1.1/app-framework-dev-tools-0.1.1.tgz
 ```
 
@@ -80,4 +80,4 @@ jobs:
 | Server app | `package.json` has a `start` script and must listen on `PORT` |
 | Static site | No `start` script. Serve `out/`, `dist/`, or `build/` |
 
-The application must be public while `VPS_SSH_KEY` is limited to public repositories. The shared workflow skips App-Template and App-Framework.
+The application must be public while `VPS_SSH_KEY` is limited to public repositories. The shared workflow skips App-Framework. App-Template deploys like any other application so AppHub can open the starter demo.

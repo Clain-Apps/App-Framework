@@ -19,8 +19,15 @@ describe("tag stylesheet", () => {
     expect(stylesheet).toContain("--af-space-3");
     expect(stylesheet).toContain("--af-measure-min");
     expect(stylesheet).toContain("--af-measure-max");
+    expect(stylesheet).toContain("--af-breakpoint-narrow");
     expect(stylesheet).toContain("clamp(");
+    expect(stylesheet).toContain("color-mix(");
     expect(stylesheet).toContain('af-theme[name="dark"]');
+    expect(stylesheet).toContain(':root:has(af-theme[name="dark"])');
+    expect(stylesheet).toContain("af-theme button");
+    expect(stylesheet).toContain("af-theme input");
+    expect(stylesheet).toContain("af-theme form button");
+    expect(stylesheet).toContain('af-panel[tone="accent"]');
   });
 });
 

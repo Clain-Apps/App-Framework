@@ -27,7 +27,8 @@ describe("application deployment workflow", () => {
       DOMAIN: "clain.au",
       HOME_APP: "AppHub",
     });
-    expect(document.jobs?.deploy?.if).toContain(manifest.templateRepository);
+    expect(document.jobs?.deploy?.if).toBe("github.repository != 'Clain-Apps/App-Framework'");
+    expect(document.jobs?.deploy?.if).not.toContain(manifest.templateRepository);
   });
 
   it("reads no deploy settings from the application", () => {

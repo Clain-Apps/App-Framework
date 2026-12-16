@@ -1,60 +1,119 @@
 :root {
+  --af-color-ink: #1b2430;
+  --af-color-paper: #f3efe6;
+  --af-color-accent: #1f5f5b;
+  --af-color-danger: #8f3d3d;
+  --af-color-text: var(--af-color-ink);
+  --af-color-text-muted: color-mix(in oklab, var(--af-color-ink) 62%, var(--af-color-paper));
+  --af-color-surface: var(--af-color-paper);
+  --af-color-panel: color-mix(in oklab, var(--af-color-paper) 72%, white);
+  --af-color-panel-muted: color-mix(in oklab, var(--af-color-ink) 6%, var(--af-color-paper));
+  --af-color-border: color-mix(in oklab, var(--af-color-ink) 16%, var(--af-color-paper));
+  --af-color-accent-soft: color-mix(in oklab, var(--af-color-accent) 16%, var(--af-color-paper));
+  --af-color-accent-strong: color-mix(in oklab, var(--af-color-accent) 82%, black);
+  --af-color-on-accent: color-mix(in oklab, white 92%, var(--af-color-accent));
+  --af-color-focus: color-mix(in oklab, var(--af-color-accent) 70%, white);
   --af-space-1: 0.25rem;
   --af-space-2: 0.5rem;
   --af-space-3: 1rem;
   --af-space-4: 1.5rem;
   --af-space-5: 2.5rem;
+  --af-space-6: 4rem;
+  --af-size-control: 2.75rem;
+  --af-size-radius: 0.7rem;
   --af-measure-min: 16rem;
-  --af-measure-max: 72rem;
-  --af-font-body: clamp(1rem, 0.2vw + 0.95rem, 1.125rem);
-  --af-font-heading: clamp(1.5rem, 1.2vw + 1rem, 2.25rem);
-  --af-color-text: #1c1917;
-  --af-color-surface: #fafaf9;
-  --af-color-panel: #ffffff;
-  --af-color-border: #e7e5e4;
-  --af-color-accent: #1d4ed8;
+  --af-measure-max: 68rem;
+  --af-breakpoint-narrow: 40rem;
+  --af-font-sans: "Segoe UI", "Helvetica Neue", system-ui, sans-serif;
+  --af-font-display: "Iowan Old Style", "Palatino Linotype", Palatino, "Times New Roman", serif;
+  --af-font-body: clamp(1rem, 0.2vw + 0.96rem, 1.125rem);
+  --af-font-heading: clamp(1.45rem, 1vw + 1.1rem, 2.1rem);
+  --af-shadow-panel: 0 1px 0 color-mix(in oklab, var(--af-color-ink) 6%, transparent),
+    0 18px 40px color-mix(in oklab, var(--af-color-ink) 8%, transparent);
+}
+
+:root:has(af-theme[name="dark"]),
+af-theme[name="dark"] {
+  --af-color-ink: #efe8dc;
+  --af-color-paper: #161b22;
+  --af-color-accent: #7dcdc6;
+  --af-color-danger: #e2a0a0;
+  --af-color-text: var(--af-color-ink);
+  --af-color-text-muted: color-mix(in oklab, var(--af-color-ink) 68%, var(--af-color-paper));
+  --af-color-surface: var(--af-color-paper);
+  --af-color-panel: color-mix(in oklab, var(--af-color-paper) 82%, white);
+  --af-color-panel-muted: color-mix(in oklab, var(--af-color-ink) 8%, var(--af-color-paper));
+  --af-color-border: color-mix(in oklab, var(--af-color-ink) 18%, var(--af-color-paper));
+  --af-color-accent-soft: color-mix(in oklab, var(--af-color-accent) 18%, var(--af-color-paper));
+  --af-color-accent-strong: color-mix(in oklab, var(--af-color-accent) 78%, white);
+  --af-color-on-accent: #10201f;
+  --af-color-focus: color-mix(in oklab, var(--af-color-accent) 75%, white);
+  --af-shadow-panel: 0 1px 0 color-mix(in oklab, white 6%, transparent),
+    0 18px 40px color-mix(in oklab, black 28%, transparent);
+}
+
+body:has(af-theme) {
+  margin: 0;
+  min-height: 100dvh;
+  background: var(--af-color-surface);
+  color: var(--af-color-text);
 }
 
 af-theme {
   display: block;
   box-sizing: border-box;
-  min-width: min(100%, var(--af-measure-min));
-  max-width: var(--af-measure-max);
-  margin-inline: auto;
-  padding: var(--af-space-4);
+  min-height: 100dvh;
   color: var(--af-color-text);
-  background: var(--af-color-surface);
-  font-family: system-ui, sans-serif;
+  background:
+    radial-gradient(circle at top left, var(--af-color-accent-soft), transparent 28rem),
+    var(--af-color-surface);
+  font-family: var(--af-font-sans);
   font-size: var(--af-font-body);
-  line-height: 1.5;
+  line-height: 1.6;
 }
 
-af-theme[name="dark"] {
-  --af-color-text: #fafaf9;
-  --af-color-surface: #1c1917;
-  --af-color-panel: #292524;
-  --af-color-border: #44403c;
-  --af-color-accent: #93c5fd;
+af-theme *,
+af-theme *::before,
+af-theme *::after {
+  box-sizing: border-box;
+}
+
+af-theme :focus-visible {
+  outline: 2px solid var(--af-color-focus);
+  outline-offset: 3px;
 }
 
 af-heading {
   display: block;
   margin: 0 0 var(--af-space-3);
   color: var(--af-color-text);
+  font-family: var(--af-font-display);
   font-size: var(--af-font-heading);
-  font-weight: 650;
-  line-height: 1.2;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
 }
 
 af-heading[level="1"] {
-  font-size: clamp(2rem, 2vw + 1rem, 3.25rem);
+  font-size: clamp(2.2rem, 2.4vw + 1.2rem, 3.6rem);
 }
 
-af-heading[level="3"],
+af-heading[level="2"] {
+  font-size: clamp(1.6rem, 1.2vw + 1.15rem, 2.25rem);
+}
+
+af-heading[level="3"] {
+  font-size: clamp(1.3rem, 0.7vw + 1.05rem, 1.6rem);
+}
+
 af-heading[level="4"],
 af-heading[level="5"],
 af-heading[level="6"] {
-  font-size: clamp(1.125rem, 0.6vw + 1rem, 1.5rem);
+  font-family: var(--af-font-sans);
+  font-size: 0.95rem;
+  font-weight: 650;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
 
 af-panel {
@@ -65,20 +124,119 @@ af-panel {
   color: var(--af-color-text);
   background: var(--af-color-panel);
   border: 1px solid var(--af-color-border);
-  border-radius: var(--af-space-2);
+  border-radius: var(--af-size-radius);
+  box-shadow: var(--af-shadow-panel);
+}
+
+af-panel[tone="muted"] {
+  background: var(--af-color-panel-muted);
+  box-shadow: none;
+}
+
+af-panel[tone="accent"] {
+  background: var(--af-color-accent-soft);
+  border-color: color-mix(in oklab, var(--af-color-accent) 35%, var(--af-color-border));
 }
 
 af-panel af-heading {
   margin-bottom: var(--af-space-2);
 }
 
+af-theme p {
+  margin: 0 0 var(--af-space-3);
+  max-width: 42rem;
+}
+
+af-theme a {
+  color: var(--af-color-accent-strong);
+  text-underline-offset: 0.18em;
+}
+
+af-theme button,
+af-theme input,
+af-theme select,
+af-theme textarea {
+  font: inherit;
+  color: var(--af-color-text);
+}
+
+af-theme button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--af-size-control);
+  padding: 0 var(--af-space-4);
+  border: 1px solid var(--af-color-border);
+  border-radius: 999px;
+  background: var(--af-color-panel);
+  cursor: pointer;
+}
+
+af-theme button[data-emphasis="primary"],
+af-theme button[type="submit"] {
+  border-color: transparent;
+  background: var(--af-color-accent);
+  color: var(--af-color-on-accent);
+}
+
+af-theme button[data-emphasis="quiet"] {
+  background: transparent;
+}
+
+af-theme button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+af-theme label {
+  display: grid;
+  gap: var(--af-space-2);
+  margin-bottom: var(--af-space-3);
+  color: var(--af-color-text);
+  font-weight: 600;
+}
+
+af-theme input,
+af-theme select,
+af-theme textarea {
+  width: min(100%, 28rem);
+  min-height: var(--af-size-control);
+  padding: var(--af-space-2) var(--af-space-3);
+  border: 1px solid var(--af-color-border);
+  border-radius: calc(var(--af-size-radius) - 0.15rem);
+  background: var(--af-color-panel);
+}
+
+af-theme textarea {
+  min-height: 7rem;
+  resize: vertical;
+}
+
+af-theme form {
+  display: grid;
+  gap: var(--af-space-2);
+  max-width: 28rem;
+}
+
+af-theme form button {
+  justify-self: start;
+}
+
 @media (max-width: 40rem) {
   af-theme {
-    min-width: 0;
-    padding: var(--af-space-3);
+    font-size: 1rem;
   }
 
   af-panel {
     padding: var(--af-space-3);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+  af-theme *,
+  af-theme *::before,
+  af-theme *::after {
+    scroll-behavior: auto;
   }
 }

@@ -38,7 +38,7 @@ describe("framework modules", () => {
       expect(result.exitCode).toBe(0);
       expect(result.wrote).toBe(false);
       expect(result.lines.join("\n")).toContain(
-        "https://github.com/Clain-Apps/App-Framework/releases/download/ui-v0.1.0/app-framework-ui-0.1.0.tgz",
+        "https://github.com/Clain-Apps/App-Framework/releases/download/ui-v0.2.0/app-framework-ui-0.2.0.tgz",
       );
     } finally {
       rmSync(cwd, { recursive: true, force: true });

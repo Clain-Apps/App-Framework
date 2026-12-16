@@ -60,7 +60,7 @@ describe("framework adopt", () => {
           return { status: 0, stdout: "", stderr: "" };
         },
       });
-      expect(calls.some((call) => call.includes("app-framework-ui-0.1.0.tgz"))).toBe(true);
+      expect(calls.some((call) => call.includes("app-framework-ui-0.2.0.tgz"))).toBe(true);
       expect(applied.lines.some((line) => line.includes("ui") && line.includes("install"))).toBe(true);
       expect(applied.exitCode).toBe(0);
       expect(applied.wrote).toBe(true);

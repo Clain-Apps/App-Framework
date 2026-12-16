@@ -29,7 +29,7 @@ concurrency:
 
 jobs:
   deploy:
-    if: github.repository != 'Clain-Apps/App-Template' && github.repository != 'Clain-Apps/App-Framework'
+    if: github.repository != 'Clain-Apps/App-Framework'
     permissions:
       contents: read
     runs-on: ubuntu-latest
