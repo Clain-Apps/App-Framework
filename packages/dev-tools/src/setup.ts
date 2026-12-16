@@ -9,9 +9,8 @@ import {
   selectCapabilities,
   selectableCapabilities,
   validateDeploySelection,
-  workflowProfile,
   type ConsumerConfig,
-  type DeploySettings,
+  type DeploySettings
 } from "./config.js";
 import { applyStandards, planStandards } from "./standards.js";
 
@@ -61,28 +60,6 @@ export function renderDeployCaller(input: {
 }): string {
   const workflowFile = input.workflowRef.startsWith("deploy-static-v") ? "deploy-static.yml" : "deploy.yml";
   const uses = `${input.repository}/.github/workflows/${workflowFile}@${input.workflowRef}`;
-  const withLines: string[] = [];
-  if (!input.workflowRef.startsWith("deploy-static-v")) {
-    const profile = workflowProfile(input.profile);
-    if (profile === undefined) throw new Error(`Profile "${input.profile}" has no workflow mapping.`);
-    withLines.push(`      profile: ${profile}`);
-    if (input.deploy.appName !== undefined) {
-      withLines.push(`      app_name: ${yamlQuote(input.deploy.appName)}`);
-    }
-    if (input.deploy.systemdUnit !== undefined) {
-      withLines.push(`      systemd_unit: ${yamlQuote(input.deploy.systemdUnit)}`);
-    }
-    if (input.deploy.healthcheckUrl !== undefined) {
-      withLines.push(`      healthcheck_url: ${yamlQuote(input.deploy.healthcheckUrl)}`);
-    }
-  }
-  withLines.push(
-    `      node_version_file: ${yamlQuote(input.deploy.nodeVersionFile)}`,
-    `      install_command: ${yamlQuote(input.deploy.installCommand)}`,
-    `      build_command: ${yamlQuote(input.deploy.buildCommand)}`,
-    `      output_directory: ${yamlQuote(input.deploy.outputDirectory)}`,
-    `      entry_file: ${yamlQuote(input.deploy.entryFile)}`,
-  );
   return [
     DEPLOY_CALLER_MARKER,
     "name: Deploy",
@@ -100,8 +77,6 @@ export function renderDeployCaller(input: {
     "    permissions:",
     "      contents: read",
     `    uses: ${uses}`,
-    "    with:",
-    ...withLines,
     "    secrets:",
     "      VPS_SSH_KEY: \"${{ secrets.VPS_SSH_KEY }}\"",
     "",

@@ -57,7 +57,7 @@ describe("framework deploy enable", () => {
       const caller = readFileSync(path.join(cwd, ".github", "workflows", "deploy.yml"), "utf8");
       expect(caller.startsWith("# managed-by: @app-framework/dev-tools deploy\n")).toBe(true);
       expect(caller).toContain("uses: Clain-Apps/App-Framework/.github/workflows/deploy.yml@main");
-      expect(caller).toContain("profile: static");
+      expect(caller).not.toContain("profile:");
       expect(caller).not.toContain("rsync");
       expect(caller).not.toContain("/all-apps/");
     } finally {
@@ -103,12 +103,7 @@ describe("framework deploy enable", () => {
       };
     };
     expect(parsed.jobs.deploy.uses).toBe("Clain-Apps/App-Framework/.github/workflows/deploy.yml@deploy-v1");
-    expect(parsed.jobs.deploy.with.profile).toBe("next-standalone");
-    expect(parsed.jobs.deploy.with.app_name).toBe("allapps");
-    expect(parsed.jobs.deploy.with.systemd_unit).toBe("allapps.service");
-    expect(parsed.jobs.deploy.with.healthcheck_url).toBe("http://127.0.0.1:3000/health");
-    expect(parsed.jobs.deploy.with.output_directory).toBe(".next/standalone");
-    expect(parsed.jobs.deploy.with.entry_file).toBe("server.js");
+    expect(parsed.jobs.deploy.with).toBeUndefined();
   });
 });
 

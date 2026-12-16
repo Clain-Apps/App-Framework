@@ -6,6 +6,8 @@ Read [`docs/PROJECT-DEFINITION.md`](docs/PROJECT-DEFINITION.md) before changing 
 
 Nothing here may depend on App-Template or on a generated application. Do not add a Next.js landing page or a starter app here.
 
+New applications start from App-Template and deploy through the shared workflow in this repository. AppHub is one such application. Do not move shared deploy behaviour into AppHub, and do not give one app a private pipeline.
+
 The packages `@app-framework/ui`, `@app-framework/app-config`, and `@app-framework/dev-tools` stay private until `scopeConfirmed` is true in [`framework.scope.json`](framework.scope.json). Public imports use the package root. The UI package also exports `@app-framework/ui/styles.css`. The packages do not depend on each other.
 
 ## Decision test

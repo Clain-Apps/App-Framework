@@ -1,49 +1,41 @@
 # Shared deploy for every Clain-Apps application.
-# Callers: Clain-Apps/App-Framework/.github/workflows/deploy.yml@main
-# Builds the caller and syncs output_directory into /all-apps/<app-name>/.
-# Empty app_name uses the repository name. A data/ folder is kept between deploys.
-# The only secret is VPS_SSH_KEY. Host (195.114.14.111), user (root), and path (/all-apps) are fixed below.
+# Each app repo only needs a caller that points here. This workflow reads
+# framework.config.json, builds the app, syncs it to /all-apps/<app-name>/,
+# and starts it. The only secret is VPS_SSH_KEY.
 name: Deploy application
 
 on:
   workflow_call:
     inputs:
       profile:
-        description: static, node, or next-standalone
-        required: true
+        required: false
         type: string
+        default: ""
       app_name:
-        description: Folder name under /all-apps. Defaults to the repository name.
         required: false
         type: string
         default: ""
       node_version_file:
-        description: Relative Node.js version file in the caller repository
-        required: true
+        required: false
         type: string
+        default: ""
       install_command:
-        description: Single-line install command
-        required: true
+        required: false
         type: string
+        default: ""
       build_command:
-        description: Single-line build command that writes output_directory
-        required: true
+        required: false
         type: string
+        default: ""
       output_directory:
-        description: Relative directory synced to the server
-        required: true
+        required: false
         type: string
+        default: ""
       entry_file:
-        description: Relative file that must exist in output_directory
-        required: true
-        type: string
-      systemd_unit:
-        description: systemd unit restarted for node and next-standalone
         required: false
         type: string
         default: ""
       healthcheck_url:
-        description: URL curled on the VPS after a service restart
         required: false
         type: string
         default: ""
@@ -55,7 +47,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: deploy-${{ github.repository }}-${{ inputs.app_name }}
+  group: deploy-${{ github.repository }}
   cancel-in-progress: false
 
 jobs:
@@ -69,46 +61,57 @@ jobs:
       VPS_HOST: "195.114.14.111"
       VPS_USER: "root"
       DEPLOY_ROOT: "/all-apps"
-      APP_NAME_INPUT: ${{ inputs.app_name }}
-      DEPLOY_PROFILE: ${{ inputs.profile }}
-      OUTPUT_DIRECTORY: ${{ inputs.output_directory }}
-      ENTRY_FILE: ${{ inputs.entry_file }}
-      SYSTEMD_UNIT: ${{ inputs.systemd_unit }}
-      HEALTHCHECK_URL: ${{ inputs.healthcheck_url }}
       VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
     steps:
-      - name: Check the inputs
-        shell: bash
-        run: |
-          set -euo pipefail
-          # BEGIN check-inputs
-          fail() { echo "$1" >&2; exit 1; }
-          test -n "${VPS_SSH_KEY:-}" || fail "Set the VPS_SSH_KEY organisation secret."
-          case "${DEPLOY_PROFILE:-}" in
-            static|node|next-standalone) ;;
-            *) fail "profile must be static, node, or next-standalone." ;;
-          esac
-          app_name="${APP_NAME_INPUT:-}"
-          if [[ -z "${app_name}" ]]; then
-            app_name="${GITHUB_REPOSITORY#*/}"
-          fi
-          [[ "${app_name}" =~ ^[A-Za-z0-9_][A-Za-z0-9._-]{0,99}$ ]] || fail "Application name must be one safe folder name."
-          for path in "${OUTPUT_DIRECTORY:-}" "${ENTRY_FILE:-}"; do
-            [[ "${path}" =~ ^[A-Za-z0-9._/-]+$ && "${path}" != *..* && "${path}" != /* ]] || fail "output_directory and entry_file must be relative paths."
-          done
-          if [[ "${DEPLOY_PROFILE}" != "static" ]]; then
-            [[ "${SYSTEMD_UNIT:-}" =~ ^[A-Za-z0-9:_.-]+\.service$ ]] || fail "systemd_unit must be a single .service name."
-            if [[ -n "${HEALTHCHECK_URL:-}" ]]; then
-              [[ "${HEALTHCHECK_URL}" =~ ^https?://[A-Za-z0-9._~:/%?#@=-]+$ ]] || fail "healthcheck_url is not a safe http URL."
-            fi
-          fi
-          app_directory="${DEPLOY_ROOT}/${app_name}"
-          echo "Application directory is ${app_directory}"
-          # END check-inputs
-          printf 'APP_DIRECTORY=%s\n' "${app_directory}" >> "$GITHUB_ENV"
-
       - name: Checkout
         uses: actions/checkout@v4
+
+      - name: Read the app deploy settings
+        shell: bash
+        env:
+          INPUT_PROFILE: ${{ inputs.profile }}
+          INPUT_APP_NAME: ${{ inputs.app_name }}
+          INPUT_NODE_VERSION_FILE: ${{ inputs.node_version_file }}
+          INPUT_INSTALL_COMMAND: ${{ inputs.install_command }}
+          INPUT_BUILD_COMMAND: ${{ inputs.build_command }}
+          INPUT_OUTPUT_DIRECTORY: ${{ inputs.output_directory }}
+          INPUT_ENTRY_FILE: ${{ inputs.entry_file }}
+          INPUT_HEALTHCHECK_URL: ${{ inputs.healthcheck_url }}
+        run: |
+          set -euo pipefail
+          test -n "${VPS_SSH_KEY:-}" || { echo "Set the VPS_SSH_KEY organisation secret."; exit 1; }
+          test -f framework.config.json || { echo "framework.config.json is missing."; exit 1; }
+          node <<'NODE'
+          const fs = require("fs");
+          const config = JSON.parse(fs.readFileSync("framework.config.json", "utf8"));
+          const deploy = config.deploy || {};
+          const profiles = { "static-web": "static", "node-server": "node", "next-standalone": "next-standalone", static: "static", node: "node" };
+          const profile = process.env.INPUT_PROFILE || profiles[config.profile] || "";
+          const appName = process.env.INPUT_APP_NAME || deploy.appName || process.env.GITHUB_REPOSITORY.split("/")[1];
+          const values = {
+            DEPLOY_PROFILE: profile,
+            APP_NAME: appName,
+            NODE_VERSION_FILE: process.env.INPUT_NODE_VERSION_FILE || deploy.nodeVersionFile || "",
+            INSTALL_COMMAND: process.env.INPUT_INSTALL_COMMAND || deploy.installCommand || "",
+            BUILD_COMMAND: process.env.INPUT_BUILD_COMMAND || deploy.buildCommand || "",
+            OUTPUT_DIRECTORY: process.env.INPUT_OUTPUT_DIRECTORY || deploy.outputDirectory || "",
+            ENTRY_FILE: process.env.INPUT_ENTRY_FILE || deploy.entryFile || "",
+            HEALTHCHECK_URL: process.env.INPUT_HEALTHCHECK_URL || deploy.healthcheckUrl || "",
+            SYSTEMD_UNIT: `${appName}.service`,
+            APP_DIRECTORY: `/all-apps/${appName}`,
+          };
+          if (!["static", "node", "next-standalone"].includes(values.DEPLOY_PROFILE)) {
+            throw new Error("framework.config.json needs profile static-web, node-server, or next-standalone.");
+          }
+          if (!/^[A-Za-z0-9_][A-Za-z0-9._-]{0,99}$/.test(values.APP_NAME)) {
+            throw new Error("Application name must be one safe folder name.");
+          }
+          for (const key of ["NODE_VERSION_FILE", "INSTALL_COMMAND", "BUILD_COMMAND", "OUTPUT_DIRECTORY", "ENTRY_FILE"]) {
+            if (!values[key]) throw new Error(`framework.config.json is missing deploy settings for ${key}.`);
+          }
+          fs.appendFileSync(process.env.GITHUB_ENV, Object.entries(values).map(([key, value]) => `${key}=${value}`).join("\n") + "\n");
+          console.log(`Application directory is ${values.APP_DIRECTORY}`);
+          NODE
 
       - name: Detect the package manager
         id: package-manager
@@ -141,23 +144,19 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version-file: ${{ inputs.node_version_file }}
+          node-version-file: ${{ env.NODE_VERSION_FILE }}
           cache: ${{ steps.package-manager.outputs.cache }}
 
       - name: Install dependencies
         shell: bash
-        env:
-          INSTALL_COMMAND: ${{ inputs.install_command }}
         run: bash --noprofile --norc -c "${INSTALL_COMMAND}"
 
       - name: Build
         shell: bash
-        env:
-          BUILD_COMMAND: ${{ inputs.build_command }}
         run: bash --noprofile --norc -c "${BUILD_COMMAND}"
 
       - name: Assemble the Next.js standalone directory
-        if: inputs.profile == 'next-standalone'
+        if: env.DEPLOY_PROFILE == 'next-standalone'
         shell: bash
         run: |
           set -euo pipefail
@@ -206,14 +205,45 @@ jobs:
             "${exclude_modules[@]}" \
             -e "${ssh_command}" "${OUTPUT_DIRECTORY}/" "${remote}:${APP_DIRECTORY}/"
 
-      - name: Restart the service
-        if: inputs.profile != 'static'
+      - name: Start the service
+        if: env.DEPLOY_PROFILE != 'static'
         shell: bash
         run: |
           set -euo pipefail
           ssh_command="ssh -i ${HOME}/.ssh/deploy_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=${HOME}/.ssh/known_hosts -o GlobalKnownHostsFile=/dev/null -o ConnectTimeout=10"
           remote="${VPS_USER}@${VPS_HOST}"
-          ${ssh_command} "${remote}" "systemctl restart $(printf '%q' "${SYSTEMD_UNIT}")"
+          ${ssh_command} "${remote}" "bash -s" <<EOF
+          set -euo pipefail
+          if ! command -v node >/dev/null || ! command -v npm >/dev/null; then
+            apt-get update
+            apt-get install -y ca-certificates curl
+            curl -fsSL https://deb.nodesource.com/setup_22.x | bash -
+            apt-get install -y nodejs
+          fi
+          printf '%s\n' \
+            '[Unit]' \
+            "Description=${APP_NAME}" \
+            'After=network.target' \
+            '' \
+            '[Service]' \
+            'Type=simple' \
+            'User=root' \
+            "WorkingDirectory=${APP_DIRECTORY}" \
+            'Environment=NODE_ENV=production' \
+            'ExecStart=/usr/bin/npm start' \
+            'Restart=on-failure' \
+            'RestartSec=3' \
+            '' \
+            '[Install]' \
+            'WantedBy=multi-user.target' \
+            > "/etc/systemd/system/${SYSTEMD_UNIT}"
+          systemctl daemon-reload
+          systemctl enable "${SYSTEMD_UNIT}"
+          systemctl restart "${SYSTEMD_UNIT}"
+          if command -v ufw >/dev/null && ufw status | grep -qi 'Status: active'; then
+            ufw allow 80/tcp
+          fi
+          EOF
           if [[ -n "${HEALTHCHECK_URL}" ]]; then
             ${ssh_command} "${remote}" "sleep 2; curl -fsS --retry 5 --retry-connrefused --max-time 20 $(printf '%q' "${HEALTHCHECK_URL}") >/dev/null" \
               || { echo "Health check failed. Read journalctl -u ${SYSTEMD_UNIT} on the server."; exit 1; }

@@ -231,13 +231,13 @@ git push origin deploy-v1
 
 Do not move the frozen tag `deploy-static-v1`. Existing callers of that tag keep the historic static workflow until they migrate. A caller-contract change uses a new tag, such as `deploy-v2`, and the application edits `workflowRef` when it is ready. `framework-check` does not report workflow tags. Until `deploy-v1` exists, a caller that must run the workflow uses `@main`.
 
-The workflow runs only when called. It checks out the caller repository, runs the caller's install and build commands, checks that `entry_file` exists in `output_directory`, and syncs that directory with `rsync --delete` into `/all-apps/<app-name>/`. The `next-standalone` profile also copies `.next/static` and `public` into that directory first. The commands are single-line strings in the caller file.
+The workflow runs only when called. It checks out the caller repository, reads `framework.config.json`, builds the app, and syncs the output into `/all-apps/<app-name>/`. For a server app it writes a systemd unit, runs `npm start`, and health-checks it.
 
 `app-name` comes from the `app_name` input, or from the calling repository when that input is empty. Each application owns one folder under `/all-apps` and the workflow writes nowhere else. A `data/` folder inside the application folder is kept between deploys; put uploaded files and other runtime data there. `.git`, `.github`, and `.env` files are never uploaded. Static profiles also skip `node_modules`.
 
 It refuses to deploy `Clain-Apps/App-Template` and `Clain-Apps/App-Framework`.
 
-Server profiles restart the configured systemd unit after the sync and curl `healthcheck_url` on the VPS. A failed health check fails the run; read `journalctl -u <unit>` on the server. Runtime settings go in the systemd unit as `Environment=` lines. Caddy stays outside this workflow.
+Server profiles write `/etc/systemd/system/<app-name>.service`, start `npm start`, and curl `healthcheckUrl` from `framework.config.json`. A failed health check fails the run.
 
 Host `195.114.14.111`, user `root`, and path `/all-apps` are hard-coded in the shared workflow. The only organisation secret is `VPS_SSH_KEY` (the private key that can SSH as root). Grant it to application repositories. Do not introduce `FLOWVPS_*` names.
 
@@ -262,13 +262,6 @@ jobs:
     permissions:
       contents: read
     uses: Clain-Apps/App-Framework/.github/workflows/deploy.yml@main
-    with:
-      profile: static
-      node_version_file: ".nvmrc"
-      install_command: "pnpm install --frozen-lockfile"
-      build_command: "pnpm check"
-      output_directory: "out"
-      entry_file: "index.html"
     secrets:
       VPS_SSH_KEY: "${{ secrets.VPS_SSH_KEY }}"
 ```
@@ -297,5 +290,5 @@ Generated applications inherit that caller and that config. They pin their own p
 - `deploy-v1` is not a git tag yet. `node scripts/verify-deploy-tag.mjs` prints the commands and does not create one. Do not move `deploy-static-v1`. Neither tag is created by editing the workflow file locally. GitHub can resolve a caller only after `.github/workflows/deploy.yml` is on the default branch.
 - For a private repository, GitHub Actions access must allow repositories in `Clain-Apps` to call workflows from this repository. That setting is in the repository's Actions settings.
 - The organisation secret `VPS_SSH_KEY` must exist and be granted to application repositories.
-- Root must be able to write to `/all-apps`. Server profiles restart the unit with `systemctl`.
+- Root must be able to write to `/all-apps`. Server profiles install and start the unit with `systemctl`.
 - There is no container profile. Caddy configuration stays outside App-Framework.

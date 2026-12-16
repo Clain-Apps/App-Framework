@@ -290,7 +290,7 @@ describe("framework-setup", () => {
       jobs: {
         deploy: {
           uses: string;
-          with: { install_command: string };
+          with?: unknown;
           secrets: Record<string, string>;
         };
       };
@@ -298,8 +298,7 @@ describe("framework-setup", () => {
     expect(parsed.jobs.deploy.uses).toBe(
       "Clain-Apps/App-Framework/.github/workflows/deploy-static.yml@deploy-static-v1",
     );
-    expect(parsed.jobs.deploy.with.install_command).toBe('echo "hi"');
-    expect(parsed.jobs.deploy.with).not.toHaveProperty("vps_host");
+    expect(parsed.jobs.deploy.with).toBeUndefined();
     expect(parsed.jobs.deploy.secrets).toEqual({
       VPS_SSH_KEY: "${{ secrets.VPS_SSH_KEY }}",
     });

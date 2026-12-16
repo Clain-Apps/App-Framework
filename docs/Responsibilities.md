@@ -16,6 +16,8 @@ The bootable starter. It owns project setup, the landing page, the starter's con
 
 Product behaviour, the choice of optional capabilities, pinned versions, the committed standards pin, and product secrets. Framework sync replaces files in `.cursor/rules/framework` and leaves the application's other Cursor rules in place.
 
+A new application starts from App-Template. It inherits the same rules, the same `framework.config.json` contract, and the same deploy caller. Do not invent a private deploy pipeline inside one product repository, including AppHub. A pipeline fix belongs in App-Framework. A starter fix belongs in App-Template. AppHub is one application that uses that pipeline. It is not the place those shared rules are designed.
+
 ## Adoption
 
 Package, standards, and workflow updates are adopted inside the application repository. The mechanisms are in [`consumer-contract.md`](consumer-contract.md). A candidate has nothing to install.
