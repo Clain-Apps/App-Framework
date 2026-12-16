@@ -42,7 +42,7 @@ describe("framework modules", () => {
     }
   });
 
-  it("rejects an unimplemented module and deploy-static without a profile", async () => {
+  it("rejects an unimplemented module and deploy-static without a workflow ref", async () => {
     const cwd = writeApp();
     try {
       expect(runAdopt({ cwd }).exitCode).toBe(0);
@@ -51,7 +51,7 @@ describe("framework modules", () => {
       expect(unknown.lines.join("\n")).toContain("not an implemented capability");
       const deploy = await addModule({ cwd, module: "deploy-static" });
       expect(deploy.exitCode).toBe(1);
-      expect(deploy.lines.join("\n")).toContain("requires a deploy profile");
+      expect(deploy.lines.join("\n")).toContain("deploy requires workflowRef");
     } finally {
       rmSync(cwd, { recursive: true, force: true });
     }

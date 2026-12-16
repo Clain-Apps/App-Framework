@@ -46,7 +46,7 @@ export async function runUpgrade(options: UpgradeOptions = {}): Promise<SetupRes
   const applied = applyCapabilities({ cwd, loaded, config: configFile.config, writing });
   if (applied.errors.length > 0) return failAll(header, applied.errors);
 
-  const lines = [header, `  profile  ${configFile.config.profile ?? "none"}`, ...applied.lines.map(formatLine)];
+  const lines = [header, ...applied.lines.map(formatLine)];
   let wrote = applied.wrote;
 
   const packages = selectedNpmPackages(loaded.manifest, selection.selected);

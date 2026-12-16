@@ -6,4 +6,8 @@ Define server-only and browser-safe values, then load them from an environment r
 
 This package has no runtime dependencies and does not read a secrets manager or remote configuration service.
 
-The npm scope is not confirmed. The package is private and is not published yet. Applications install `@app-framework/app-config` from the registry after publication. See the repository README before the first publish.
+The package is not on the npm registry yet. Install the GitHub Release file:
+
+```bash
+pnpm add https://github.com/Clain-Apps/App-Framework/releases/download/app-config-v0.1.0/app-framework-app-config-0.1.0.tgz
+```

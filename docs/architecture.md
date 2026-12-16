@@ -24,9 +24,9 @@ The npm scope is recorded in [`framework.scope.json`](../framework.scope.json). 
 
 Shared development conventions live in [`standards/cursor/`](../standards/cursor). Adopt and upgrade copy a version into `.cursor/rules/framework` and write `.cursor/framework-standards.json` with that version and the framework commit. [`scripts/sync-cursor-standards.mjs`](../scripts/sync-cursor-standards.mjs) is a compatibility shim for that copy after the package is built. `framework doctor` reports the standards pin. Project-specific rules stay outside that directory. The interface rule in [`.cursor/rules/ui-elements.mdc`](../.cursor/rules/ui-elements.mdc) applies to this repository only.
 
-The reusable deployment workflow is [`.github/workflows/deploy.yml`](../.github/workflows/deploy.yml). It is `workflow_call` only. Profiles are `static`, `node`, and `next-standalone`. Callers in Clain-Apps reference `Clain-Apps/App-Framework/.github/workflows/deploy.yml@deploy-v1` or `@main`. The application directory is `/all-apps/<app-name>/`. Host, user, and that path are hard-coded. The only organisation secret is `VPS_SSH_KEY`. The workflow syncs the build output into that application's directory and keeps its `data/` folder. [`.github/workflows/deploy-static.yml`](../.github/workflows/deploy-static.yml) is a static compatibility wrapper. The frozen tag `deploy-static-v1` is not moved.
+The reusable deployment workflow is [`.github/workflows/deploy.yml`](../.github/workflows/deploy.yml). It is `workflow_call` only and reads no deploy settings from the application. An app with a `start` script runs as a systemd service on `PORT`; any other app is a static site. Caddy, installed and configured by the same workflow, serves each app at `https://<app-name>.clain.au` and AppHub at `https://clain.au`. Callers in Clain-Apps reference `Clain-Apps/App-Framework/.github/workflows/deploy.yml@deploy-v1` or `@main`. The application directory is `/all-apps/<app-name>/`. Host, user, and that path are hard-coded. The only organisation secret is `VPS_SSH_KEY`. The workflow syncs the build output into that application's directory and keeps its `data/` folder. [`.github/workflows/deploy-static.yml`](../.github/workflows/deploy-static.yml) is a static compatibility wrapper. The frozen tag `deploy-static-v1` is not moved.
 
-This repository's own [CI](../.github/workflows/ci.yml) and [release](../.github/workflows/release.yml) workflows validate and version the framework. They are not the application deployment. There is no container profile. Caddy stays outside this repository.
+This repository's own [CI](../.github/workflows/ci.yml) and [release](../.github/workflows/release.yml) workflows validate and version the framework. They are not the application deployment. The [Packages workflow](../.github/workflows/packages.yml) attaches each new package version to a GitHub Release so applications can install it before the npm registry release exists. There is no container deployment.
 
 ## Dependency rules
 
@@ -80,7 +80,7 @@ Choose a license before the first public publish. The private packages are marke
 - A feature used by only one application.
 - A speculative package, or a manifest entry, for a catalogue item that no consumer needs yet.
 - A module marketplace of catalogue candidates, or a second installer beside the `framework` CLI.
-- A container profile, Caddy configuration, or one product's host routing.
+- A container deployment, or routing rules written for one product.
 
 An item becomes a package only after the decision test in [`AGENTS.md`](../AGENTS.md) says the behaviour is a reusable implementation with a stable interface. Standards and workflows stay out of npm. Candidates stay in the catalogue until a real implementation exists.
 

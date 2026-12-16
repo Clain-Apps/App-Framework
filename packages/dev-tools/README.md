@@ -15,7 +15,7 @@ framework deploy enable --cwd <application>
 
 `framework-setup` applies the current `framework.config.json`. `framework-check` compares installed `@app-framework/*` packages with the latest stable versions on the npm registry. Both remain aliases.
 
-`framework doctor` does not treat an unpublished package or an application-owned deploy workflow as successfully integrated. It reports which deploy profiles the application can use. `framework adopt`, `framework add`, and `framework upgrade` edit `package.json` and the lockfile only when the manifest marks that package `available`. They do not apply a major update. Setup does not edit dependency files. Adopt does not write a deploy caller.
+`framework doctor` does not treat an unpublished package or an application-owned deploy workflow as successfully integrated. `framework adopt`, `framework add`, and `framework upgrade` edit `package.json` and the lockfile only when the manifest marks that package `available`. They do not apply a major update. Setup does not edit dependency files. Adopt does not write a deploy caller.
 
 Applications install the published package. They do not clone this repository or use `npm link`:
 

@@ -144,7 +144,7 @@ describe("framework adopt", () => {
       const setup = runSetup({ cwd });
       expect(setup.exitCode).toBe(0);
       expect(setup.wrote).toBe(false);
-      expect(setup.lines).toContain("  profile  none");
+      expect(setup.lines[0]).toBe("framework-setup");
     } finally {
       rmSync(cwd, { recursive: true, force: true });
     }

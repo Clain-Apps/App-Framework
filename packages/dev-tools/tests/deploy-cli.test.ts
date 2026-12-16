@@ -8,25 +8,6 @@ import { runDoctor } from "../src/doctor.js";
 import { runFrameworkCli } from "../src/framework-cli.js";
 import { renderDeployCaller } from "../src/setup.js";
 
-const deploy = {
-  nodeVersionFile: ".nvmrc",
-  installCommand: "pnpm install --frozen-lockfile",
-  buildCommand: "pnpm check",
-  outputDirectory: "out",
-  entryFile: "index.html",
-};
-
-const serverDeploy = {
-  nodeVersionFile: ".nvmrc",
-  installCommand: "pnpm install --frozen-lockfile",
-  buildCommand: "pnpm build",
-  outputDirectory: ".next/standalone",
-  entryFile: "server.js",
-  appName: "allapps",
-  systemdUnit: "allapps.service",
-  healthcheckUrl: "http://127.0.0.1:3000/health",
-};
-
 function writeApp(config: unknown, extra?: { workflow?: string; workflowName?: string }): string {
   const cwd = mkdtempSync(path.join(tmpdir(), "framework-deploy-"));
   writeFileSync(path.join(cwd, "framework.config.json"), `${JSON.stringify(config, null, 2)}\n`);
@@ -42,8 +23,8 @@ function writeApp(config: unknown, extra?: { workflow?: string; workflowName?: s
 }
 
 describe("framework deploy enable", () => {
-  it("writes a profile-aware caller without deploying", () => {
-    const cwd = writeApp({ profile: "static-web", workflowRef: "main", deploy });
+  it("writes a caller that holds no deploy settings", () => {
+    const cwd = writeApp({ workflowRef: "main" });
     try {
       const dryRun = runDeployEnable({ cwd, dryRun: true });
       expect(dryRun.exitCode).toBe(0);
@@ -57,7 +38,7 @@ describe("framework deploy enable", () => {
       const caller = readFileSync(path.join(cwd, ".github", "workflows", "deploy.yml"), "utf8");
       expect(caller.startsWith("# managed-by: @app-framework/dev-tools deploy\n")).toBe(true);
       expect(caller).toContain("uses: Clain-Apps/App-Framework/.github/workflows/deploy.yml@main");
-      expect(caller).not.toContain("profile:");
+      expect(caller).not.toContain("with:");
       expect(caller).not.toContain("rsync");
       expect(caller).not.toContain("/all-apps/");
     } finally {
@@ -67,7 +48,7 @@ describe("framework deploy enable", () => {
 
   it("reports a legacy workflow and archives it only with --approve-switch", () => {
     const owned = "name: Local deploy\n";
-    const cwd = writeApp({ profile: "static-web", workflowRef: "main", deploy }, { workflow: owned });
+    const cwd = writeApp({ workflowRef: "main" }, { workflow: owned });
     try {
       const blocked = runDeployEnable({ cwd, dryRun: true });
       expect(blocked.exitCode).toBe(1);
@@ -87,36 +68,34 @@ describe("framework deploy enable", () => {
     }
   });
 
-  it("renders Next.js standalone inputs including an explicit app name", () => {
-    const rendered = renderDeployCaller({
-      repository: "Clain-Apps/App-Framework",
-      workflowRef: "deploy-v1",
-      profile: "next-standalone",
-      deploy: serverDeploy,
-    });
-    const parsed = parse(rendered) as {
-      jobs: {
-        deploy: {
-          uses: string;
-          with: Record<string, string>;
-        };
-      };
-    };
+  it("rejects the retired profile and deploy settings", () => {
+    const cwd = writeApp({ profile: "static-web", workflowRef: "main", deploy: { outputDirectory: "out" } });
+    try {
+      const result = runDeployEnable({ cwd, dryRun: true });
+      expect(result.exitCode).toBe(1);
+      expect(result.lines.join("\n")).toContain("profile is no longer used");
+      expect(result.lines.join("\n")).toContain("deploy settings are no longer used");
+    } finally {
+      rmSync(cwd, { recursive: true, force: true });
+    }
+  });
+
+  it("renders a pinned caller without inputs", () => {
+    const rendered = renderDeployCaller({ repository: "Clain-Apps/App-Framework", workflowRef: "deploy-v1" });
+    const parsed = parse(rendered) as { jobs: { deploy: { uses: string; with?: unknown } } };
     expect(parsed.jobs.deploy.uses).toBe("Clain-Apps/App-Framework/.github/workflows/deploy.yml@deploy-v1");
     expect(parsed.jobs.deploy.with).toBeUndefined();
   });
 });
 
-describe("framework doctor deploy compatibility", () => {
-  it("reports available profiles without treating a missing caller as integrated", async () => {
-    const cwd = writeApp({ profile: "next-standalone", workflowRef: "main", deploy: serverDeploy });
+describe("framework doctor deploy", () => {
+  it("does not treat a missing caller as integrated", async () => {
+    const cwd = writeApp({ workflowRef: "main" });
     try {
       const result = await runDoctor({ cwd });
       expect(result.exitCode).toBe(1);
       expect(result.summary).toBe("configuration-drift");
-      expect(result.lines.join("\n")).toContain("deploy profiles available: static-web, node-server, next-standalone.");
       expect(result.lines.join("\n")).toContain("Run framework deploy enable");
-      expect(result.lines.join("\n")).toContain("Next.js is present");
     } finally {
       rmSync(cwd, { recursive: true, force: true });
     }

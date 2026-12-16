@@ -8,9 +8,9 @@ The packages stay private until the npm scope in [`framework.scope.json`](../fra
 
 Commit `framework.config.json` at the application root. The same file is used by applications created from App-Template and by existing applications that run `framework adopt`.
 
-Framework integration is independent of the static-web deploy profile. An application can adopt shared configuration, UI modules, and Cursor standards without selecting a frontend or deploy stack. `profile` is optional. It is a deploy profile, not an application type.
+An application can adopt shared configuration, UI modules, and Cursor standards without deploying through App-Framework.
 
-Omitting `capabilities` selects every mandatory and default-enabled capability that is compatible with the chosen profile. With no profile, that is `app-config` (mandatory), `ui`, `dev-tools`, and `cursor-standards`. `deploy` is opt-in. It is selected when `workflowRef` or `deploy` settings are present, or when `capabilities.deploy` is true. `deploy-static` remains an alias of `deploy`. A mandatory capability cannot be turned off. `package-release` runs in App-Framework and is rejected if an application selects it.
+Omitting `capabilities` selects every mandatory and default-enabled capability: `app-config` (mandatory), `ui`, `dev-tools`, and `cursor-standards`. `deploy` is opt-in. It is selected when `workflowRef` is present, or when `capabilities.deploy` is true. `deploy-static` remains an alias of `deploy`. A mandatory capability cannot be turned off. `package-release` runs in App-Framework and is rejected if an application selects it. The retired `profile` and `deploy` settings are rejected with a message, because the shared workflow now works them out.
 
 Existing-application adoption writes:
 
@@ -25,44 +25,17 @@ Existing-application adoption writes:
 }
 ```
 
-A static-web application that also wants the shared deploy caller uses:
+An application that also deploys through the shared workflow adds one line. A static site and a server app use the same file:
 
 ```json
 {
-  "profile": "static-web",
-  "workflowRef": "main",
-  "deploy": {
-    "nodeVersionFile": ".nvmrc",
-    "installCommand": "pnpm install --frozen-lockfile",
-    "buildCommand": "pnpm check",
-    "outputDirectory": "out",
-    "entryFile": "index.html"
-  }
+  "workflowRef": "main"
 }
 ```
 
-A Node.js server application, for example AppHub deployed as `allapps`, uses:
+`workflowRef` is `main`, `deploy-vN` (for example `deploy-v1`), or a frozen static pin `deploy-static-vN`. How the app is built, started, and addressed is decided by the shared workflow; see "Application deployment".
 
-```json
-{
-  "profile": "node-server",
-  "workflowRef": "main",
-  "deploy": {
-    "nodeVersionFile": ".nvmrc",
-    "installCommand": "npm ci",
-    "buildCommand": "npm run check && PUBLIC_PATH_PREFIX=/allapps npm run build && npm prune --omit=dev && npm run bundle",
-    "outputDirectory": "build",
-    "entryFile": "backend/src/index.ts",
-    "appName": "allapps",
-    "systemdUnit": "allapps.service",
-    "healthcheckUrl": "http://127.0.0.1:3001/api/health"
-  }
-}
-```
-
-`workflowRef` is `main`, `deploy-vN` (for example `deploy-v1`), or a frozen static pin `deploy-static-vN`. `deploy` paths are relative. Install and build commands are single lines. `appName` is optional; empty uses the GitHub repository name. Server profiles require `systemdUnit` and `healthcheckUrl`. A container profile is not implemented.
-
-Selecting a profile and deploy settings does not write a GitHub Actions caller. Run `framework deploy enable --dry-run` after the configuration is valid.
+Setting `workflowRef` does not write a GitHub Actions caller. Run `framework deploy enable --dry-run` after the configuration is valid.
 
 `framework modules` prints the manifest: id, class, enablement, distribution status, whether the application can select it, and whether it is on in the current configuration.
 
@@ -106,7 +79,7 @@ The bootstrap command cannot succeed until `@app-framework/dev-tools` is on the 
 
 `--dry-run` prints the plan and writes nothing. A second `adopt` or `setup` run reports managed files as unchanged. `--check` on setup or upgrade compares without writing. Exit code 0 from setup means the configuration is valid, including when npm packages are reported as unpublished. Exit code 1 means the configuration is invalid, or a Framework-managed path conflicts with an application-owned file.
 
-`framework doctor` reports one of: `not-integrated`, `integrated`, `update-available`, `configuration-drift`, `conflict`, `capability-unavailable`. It also reports which deploy profiles are available and whether the application looks compatible with them. An unpublished selected package is `capability-unavailable`, not `integrated`. An application-owned `deploy.yml` is a `conflict` when `deploy` is selected, and a reported existing system when it is not. A configured deploy profile without an enabled caller is `configuration-drift`.
+`framework doctor` reports one of: `not-integrated`, `integrated`, `update-available`, `configuration-drift`, `conflict`, `capability-unavailable`. An unpublished selected package is `capability-unavailable`, not `integrated`. An application-owned `deploy.yml` is a `conflict` when `deploy` is selected, and a reported existing system when it is not. A `workflowRef` without an enabled caller is `configuration-drift`.
 
 Framework contributors, not applications, can run the built CLI from a checkout after `pnpm build`:
 
@@ -119,7 +92,7 @@ node packages/dev-tools/dist/bin/framework.js doctor --cwd <application>
 
 Adopt and setup do the following with the current manifest:
 
-1. Validate `framework.config.json` against the capability names and, when selected, the deploy settings.
+1. Validate `framework.config.json` against the capability names and, when deploy is selected, `workflowRef`.
 2. Resolve each selected capability to the package, files, or workflow in the manifest, including runtime dependencies such as `semver` for dev-tools and the organisation deploy variables and secrets.
 3. Copy `standards/cursor/rules` into `.cursor/rules/framework` and write `.cursor/framework-standards.json` with `version`, `source`, and `commit`. Files directly in that `framework` directory that are no longer in the standards set are removed. Other Cursor rules, including files in subfolders of `framework`, stay. Turning the capability off leaves a previous copy in place.
 4. Do not write `.github/workflows/deploy.yml`. `framework deploy enable` writes that caller in a separate step. `--dry-run` prints the plan and any conflicting active workflows. `--approve-switch` archives a legacy workflow to `.github/workflow-archive/` and then writes the managed caller. The old file is not deleted. A managed caller starts with `# managed-by: @app-framework/dev-tools deploy`. The previous `deploy-static` marker is still recognised.
@@ -130,13 +103,17 @@ Application source, package manager, database, and backend architecture are pres
 
 ## Packages
 
-These commands work after the registry release exists. They fail today, while `scopeConfirmed` is false.
+The packages are not on the npm registry yet. The [Packages workflow](../.github/workflows/packages.yml) builds each one and attaches it to a GitHub Release named `<name>-v<version>`. Install that file with any package manager. The lockfile records its checksum.
 
 ```bash
-pnpm add @app-framework/ui
-pnpm add @app-framework/app-config
-pnpm add -D @app-framework/dev-tools
+pnpm add https://github.com/Clain-Apps/App-Framework/releases/download/app-config-v0.1.0/app-framework-app-config-0.1.0.tgz
+pnpm add https://github.com/Clain-Apps/App-Framework/releases/download/ui-v0.1.0/app-framework-ui-0.1.0.tgz
+pnpm add -D https://github.com/Clain-Apps/App-Framework/releases/download/dev-tools-v0.1.0/app-framework-dev-tools-0.1.0.tgz
 ```
+
+A published release is never replaced. To ship a change, bump the package version; the next push to `main` publishes the new release. An application moves to it by installing the new link.
+
+The `framework` CLI still treats these packages as unpublished, because it installs from the npm registry only.
 
 Selected npm capabilities in `framework.config.json` are the packages the checker treats as required. `appFramework.required` in `package.json` is read only when that file is absent. The checker reports a required package that is absent. It ignores unrelated dependencies.
 
@@ -204,7 +181,7 @@ Supported field kinds are `string`, `number`, `boolean`, `url`, and `enum`. A fi
 
 ## Application deployment
 
-The shared implementation is [`.github/workflows/deploy.yml`](../.github/workflows/deploy.yml). Callers reference it. They do not copy it. [`.github/workflows/deploy-static.yml`](../.github/workflows/deploy-static.yml) is a compatibility wrapper that calls `deploy.yml@main` with `profile: static`.
+The shared implementation is [`.github/workflows/deploy.yml`](../.github/workflows/deploy.yml). Callers reference it. They do not copy it, and they pass nothing except the `VPS_SSH_KEY` secret. [`.github/workflows/deploy-static.yml`](../.github/workflows/deploy-static.yml) is a compatibility wrapper that calls `deploy.yml@main`.
 
 ```yaml
 uses: Clain-Apps/App-Framework/.github/workflows/deploy.yml@main
@@ -231,19 +208,28 @@ git push origin deploy-v1
 
 Do not move the frozen tag `deploy-static-v1`. Existing callers of that tag keep the historic static workflow until they migrate. A caller-contract change uses a new tag, such as `deploy-v2`, and the application edits `workflowRef` when it is ready. `framework-check` does not report workflow tags. Until `deploy-v1` exists, a caller that must run the workflow uses `@main`.
 
-The workflow runs only when called. It checks out the caller repository, reads `framework.config.json`, builds the app, and syncs the output into `/all-apps/<app-name>/`. For a server app it writes a systemd unit, runs `npm start`, and health-checks it.
+The workflow runs only when called. An application sets no deploy settings. The workflow works everything out from the repository, the same way for every app:
 
-`app-name` comes from the `app_name` input, or from the calling repository when that input is empty. Each application owns one folder under `/all-apps` and the workflow writes nowhere else. A `data/` folder inside the application folder is kept between deploys; put uploaded files and other runtime data there. `.git`, `.github`, and `.env` files are never uploaded. Static profiles also skip `node_modules`.
+| What | Rule |
+| --- | --- |
+| Name | The repository name. Letters, digits, and hyphens only, because it is also the subdomain. |
+| Folder | `/all-apps/<app-name>/`. A `data/` folder inside it is kept between deploys. `.git`, `.github`, and `.env` files are never uploaded. |
+| Address | `https://<app-name>.clain.au` (lower case). AppHub is also served at `https://clain.au`, `https://www.clain.au`, and `http://195.114.14.111`. |
+| Package manager | `pnpm-lock.yaml` means pnpm, `yarn.lock` means yarn, otherwise npm. |
+| Node.js | `.nvmrc` or `.node-version`, otherwise 22. |
+| Build | The `build` script, when `package.json` has one. |
+| Server app | `package.json` has a `start` script. The built repository is synced, `/etc/systemd/system/<app-name>.service` runs `npm start` with `PORT` set, and the app must listen on `PORT`. The port is chosen once and kept. |
+| Static site | No `start` script. `out/`, `dist/`, or `build/` (the first with an `index.html`) is synced and served as files. |
+
+The workflow installs and configures Caddy on the server. Each app gets `/etc/caddy/sites/<app-name>.caddy`, and `/etc/caddy/Caddyfile` imports them all. Caddy gets the HTTPS certificates itself. Subdomains work once the DNS record `*.clain.au` points to `195.114.14.111`, and the root domain works once `clain.au` does. The last step warns when DNS does not point at the server yet.
+
+A server app that does not answer on its port within 30 seconds fails the run.
 
 It refuses to deploy `Clain-Apps/App-Template` and `Clain-Apps/App-Framework`.
 
-Server profiles write `/etc/systemd/system/<app-name>.service`, start `npm start`, and curl `healthcheckUrl` from `framework.config.json`. A failed health check fails the run.
+Host `195.114.14.111`, user `root`, path `/all-apps`, domain `clain.au`, and the home app `AppHub` are hard-coded in the shared workflow. The only organisation secret is `VPS_SSH_KEY` (the private key that can SSH as root). Grant it to application repositories. Do not introduce `FLOWVPS_*` names.
 
-Host `195.114.14.111`, user `root`, and path `/all-apps` are hard-coded in the shared workflow. The only organisation secret is `VPS_SSH_KEY` (the private key that can SSH as root). Grant it to application repositories. Do not introduce `FLOWVPS_*` names.
-
-The install and build commands are the application's. An npm application, including AppHub, passes `npm ci` and its own build script. It does not migrate to pnpm. The workflow installs pnpm only when `pnpm-lock.yaml` or a `pnpm@` package manager is present, and it caches npm when `package-lock.json` is present. A pnpm example for the static Next.js export profile is `.nvmrc`, `pnpm install --frozen-lockfile`, `pnpm check`, `out`, and `index.html`. The Next.js standalone profile is `.nvmrc`, `pnpm install --frozen-lockfile`, `pnpm build`, `.next/standalone`, and `server.js`, plus a systemd unit and health-check URL. An npm standalone caller uses `npm ci`, `npm run build`, `.next/standalone`, and `server.js`.
-
-The caller below is what `framework deploy enable` writes for `workflowRef` `main` and `profile` `static-web`. The first line marks it as framework-managed. A caller without that line is left alone until `--approve-switch` archives it.
+The caller below is what `framework deploy enable` writes for `workflowRef` `main`. The first line marks it as framework-managed. A caller without that line is left alone until `--approve-switch` archives it.
 
 ```yaml
 # managed-by: @app-framework/dev-tools deploy
@@ -274,7 +260,7 @@ To pin a release, set `workflowRef` to `deploy-v1` and run `framework deploy ena
 
 This is the integration contract for [Clain-Apps/App-Template](https://github.com/Clain-Apps/App-Template).
 
-1. Commit the `framework.config.json` in "Select capabilities". Generated static-web applications include `profile`, `workflowRef`, and `deploy`. Existing applications can start from the adoption file, with no deploy profile.
+1. Commit the `framework.config.json` in "Select capabilities". Generated applications add `"workflowRef": "main"` and nothing else about deployment. Existing applications can start from the adoption file, without deploy.
 2. Keep the landing page and the starter's own configuration values. Use the Clain-Apps organisation secret `VPS_SSH_KEY`.
 3. After `@app-framework/dev-tools` is on the registry, add it as a dev dependency. `npm exec --yes --package=@app-framework/dev-tools -- framework adopt` does that for an existing application and updates the lockfile. Commit `framework.config.json`, `.cursor/rules/framework`, and `.cursor/framework-standards.json`. `pnpm framework:setup` applies that configuration again and does not edit dependency versions. Write the managed deploy caller with `framework deploy enable` in a separate change.
 4. After `@app-framework/app-config` and `@app-framework/ui` are marked `available`, `framework adopt` installs them. Load UI from a client component as shown above. Call `loadPublicConfig` from browser code. Commit the lockfile.
@@ -290,5 +276,5 @@ Generated applications inherit that caller and that config. They pin their own p
 - `deploy-v1` is not a git tag yet. `node scripts/verify-deploy-tag.mjs` prints the commands and does not create one. Do not move `deploy-static-v1`. Neither tag is created by editing the workflow file locally. GitHub can resolve a caller only after `.github/workflows/deploy.yml` is on the default branch.
 - For a private repository, GitHub Actions access must allow repositories in `Clain-Apps` to call workflows from this repository. That setting is in the repository's Actions settings.
 - The organisation secret `VPS_SSH_KEY` must exist and be granted to application repositories.
-- Root must be able to write to `/all-apps`. Server profiles install and start the unit with `systemctl`.
-- There is no container profile. Caddy configuration stays outside App-Framework.
+- Root must be able to write to `/all-apps`. Server apps install and start the unit with `systemctl`.
+- DNS for `clain.au` and `*.clain.au` must point to `195.114.14.111`. The workflow cannot change DNS.

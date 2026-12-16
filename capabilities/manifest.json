@@ -3,23 +3,6 @@
   "repository": "Clain-Apps/App-Framework",
   "templateRepository": "Clain-Apps/App-Template",
   "deployRoot": "/all-apps",
-  "profiles": [
-    {
-      "id": "static-web",
-      "purpose": "Build a static site and publish it to /all-apps/<app-name>/.",
-      "limitations": "Publishes a static directory. Does not start a Node.js server or a container."
-    },
-    {
-      "id": "node-server",
-      "purpose": "Package a Node.js server, publish it to /all-apps/<app-name>/, restart a systemd unit, and health-check it.",
-      "limitations": "Does not provision Caddy or host routing. Requires systemd_unit and healthcheck_url. Application data stays in /all-apps/<app-name>/data/."
-    },
-    {
-      "id": "next-standalone",
-      "purpose": "Package Next.js standalone output, publish it to /all-apps/<app-name>/, restart a systemd unit, and health-check it.",
-      "limitations": "Assembles standalone output plus static assets. Does not provision Caddy or host routing. Requires systemd_unit and healthcheck_url."
-    }
-  ],
   "capabilities": [
     {
       "id": "ui",
@@ -33,8 +16,7 @@
       "integration": "After publication, pnpm add @app-framework/ui. Import @app-framework/ui and @app-framework/ui/styles.css from a client component and call defineAppElements() inside useEffect.",
       "compatibility": {
         "node": ">=22",
-        "profiles": [],
-        "notes": "Any JavaScript application. Independent of the deploy profile. Registry install waits until the npm scope is confirmed and this package is published."
+        "notes": "Any JavaScript application. Not on the npm registry yet. Install the GitHub Release file that the Packages workflow publishes."
       },
       "enablement": "default-enabled",
       "selectable": true,
@@ -57,8 +39,7 @@
       "integration": "After publication, pnpm add @app-framework/app-config. Call defineConfig, loadConfig, and loadPublicConfig from application code.",
       "compatibility": {
         "node": ">=22",
-        "profiles": [],
-        "notes": "Any JavaScript application. Independent of the deploy profile. Registry install waits until the npm scope is confirmed and this package is published."
+        "notes": "Any JavaScript application. Not on the npm registry yet. Install the GitHub Release file that the Packages workflow publishes."
       },
       "enablement": "mandatory",
       "selectable": true,
@@ -81,8 +62,7 @@
       "integration": "After publication, pnpm add -D @app-framework/dev-tools and run framework adopt. Until then, run the built CLI from a checkout of this repository.",
       "compatibility": {
         "node": ">=22",
-        "profiles": [],
-        "notes": "Any JavaScript application. Independent of the deploy profile. Registry install waits until the npm scope is confirmed and this package is published."
+        "notes": "Any JavaScript application. Not on the npm registry yet. Install the GitHub Release file that the Packages workflow publishes."
       },
       "enablement": "default-enabled",
       "selectable": true,
@@ -105,7 +85,6 @@
       "integration": "framework adopt and framework upgrade copy standards/cursor/rules into .cursor/rules/framework and write .cursor/framework-standards.json.",
       "compatibility": {
         "node": ">=22",
-        "profiles": [],
         "notes": "Any JavaScript application. Rules outside .cursor/rules/framework stay in the application. The interface rule in this repository stays here."
       },
       "enablement": "default-enabled",
@@ -118,42 +97,26 @@
     {
       "id": "deploy",
       "catalogue": "Application deployment",
-      "purpose": "Build the application and sync it into /all-apps/<app-name>/, then restart its systemd unit and health-check it when it has one.",
+      "purpose": "Build the application, sync it into /all-apps/<app-name>/, run it when it has a start script, and serve it at https://<app-name>.clain.au. AppHub is also served at https://clain.au.",
       "location": ".github/workflows/deploy.yml",
       "type": "standard",
       "version": "deploy-v1",
       "dependencies": ["VPS_SSH_KEY"],
       "configurationSchema": {
         "type": "object",
-        "required": ["workflowRef", "deploy"],
+        "required": ["workflowRef"],
         "properties": {
           "workflowRef": {
             "type": "string",
             "pattern": "^(main|deploy-v[1-9][0-9]*|deploy-static-v[1-9][0-9]*)$"
-          },
-          "deploy": {
-            "type": "object",
-            "required": ["nodeVersionFile", "installCommand", "buildCommand", "outputDirectory", "entryFile"],
-            "properties": {
-              "nodeVersionFile": { "type": "string" },
-              "installCommand": { "type": "string" },
-              "buildCommand": { "type": "string" },
-              "outputDirectory": { "type": "string" },
-              "entryFile": { "type": "string" },
-              "appName": { "type": "string" },
-              "systemdUnit": { "type": "string" },
-              "healthcheckUrl": { "type": "string" }
-            },
-            "additionalProperties": false
           }
         },
         "additionalProperties": false
       },
-      "integration": "A caller uses workflow_call on Clain-Apps/App-Framework/.github/workflows/deploy.yml@main. Host, user, and /all-apps are fixed in that workflow. The only secret is VPS_SSH_KEY. framework deploy enable writes the caller; adopt does not.",
+      "integration": "A caller uses workflow_call on Clain-Apps/App-Framework/.github/workflows/deploy.yml@main and passes only VPS_SSH_KEY. The application sets no deploy settings. framework deploy enable writes the caller; adopt does not.",
       "compatibility": {
         "node": ">=22",
-        "profiles": ["static-web", "node-server", "next-standalone"],
-        "notes": "Opt-in. Adoption does not write a caller. static-web publishes files. node-server and next-standalone restart a systemd unit and health-check it. Caddy stays outside this workflow."
+        "notes": "Opt-in. An app with a start script runs as a service on PORT. Any other app is served from out/, dist/, or build/. Caddy routes each subdomain and is configured by the workflow."
       },
       "enablement": "opt-in",
       "selectable": true,
@@ -174,7 +137,6 @@
       "integration": "The release workflow in this repository publishes after the npm scope is confirmed. Applications bump their own dependency ranges.",
       "compatibility": {
         "node": ">=22",
-        "profiles": [],
         "notes": "Runs in this repository. Setup rejects an application that selects it."
       },
       "enablement": "opt-in",

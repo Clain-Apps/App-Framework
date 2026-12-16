@@ -1,44 +1,21 @@
 # Shared deploy for every Clain-Apps application.
-# Each app repo only needs a caller that points here. This workflow reads
-# framework.config.json, builds the app, syncs it to /all-apps/<app-name>/,
-# and starts it. The only secret is VPS_SSH_KEY.
+# An app repository only needs a caller that points here. Nothing about the
+# build, the server, or the domain is set in the app. The only secret is VPS_SSH_KEY.
+#
+# Conventions, applied to every app:
+# - Name: the repository name. Files go to /all-apps/<name>/ and the app is
+#   served at https://<name>.clain.au. AppHub is also served at https://clain.au.
+# - Package manager: from the lockfile (pnpm, yarn, or npm).
+# - Node.js: .nvmrc or .node-version when present, otherwise 22.
+# - Build: the package.json "build" script when there is one.
+# - Server app: package.json has a "start" script. The built repository is synced,
+#   runs as a systemd service with PORT set, and must listen on PORT.
+# - Static site: no "start" script. out/, dist/, or build/ (with index.html) is
+#   synced and served as files.
 name: Deploy application
 
 on:
   workflow_call:
-    inputs:
-      profile:
-        required: false
-        type: string
-        default: ""
-      app_name:
-        required: false
-        type: string
-        default: ""
-      node_version_file:
-        required: false
-        type: string
-        default: ""
-      install_command:
-        required: false
-        type: string
-        default: ""
-      build_command:
-        required: false
-        type: string
-        default: ""
-      output_directory:
-        required: false
-        type: string
-        default: ""
-      entry_file:
-        required: false
-        type: string
-        default: ""
-      healthcheck_url:
-        required: false
-        type: string
-        default: ""
     secrets:
       VPS_SSH_KEY:
         required: true
@@ -61,118 +38,102 @@ jobs:
       VPS_HOST: "195.114.14.111"
       VPS_USER: "root"
       DEPLOY_ROOT: "/all-apps"
+      DOMAIN: "clain.au"
+      HOME_APP: "AppHub"
       VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Read the app deploy settings
+      - name: Work out how to build and run the app
+        id: app
         shell: bash
-        env:
-          INPUT_PROFILE: ${{ inputs.profile }}
-          INPUT_APP_NAME: ${{ inputs.app_name }}
-          INPUT_NODE_VERSION_FILE: ${{ inputs.node_version_file }}
-          INPUT_INSTALL_COMMAND: ${{ inputs.install_command }}
-          INPUT_BUILD_COMMAND: ${{ inputs.build_command }}
-          INPUT_OUTPUT_DIRECTORY: ${{ inputs.output_directory }}
-          INPUT_ENTRY_FILE: ${{ inputs.entry_file }}
-          INPUT_HEALTHCHECK_URL: ${{ inputs.healthcheck_url }}
         run: |
           set -euo pipefail
           test -n "${VPS_SSH_KEY:-}" || { echo "Set the VPS_SSH_KEY organisation secret."; exit 1; }
-          test -f framework.config.json || { echo "framework.config.json is missing."; exit 1; }
-          node <<'NODE'
-          const fs = require("fs");
-          const config = JSON.parse(fs.readFileSync("framework.config.json", "utf8"));
-          const deploy = config.deploy || {};
-          const profiles = { "static-web": "static", "node-server": "node", "next-standalone": "next-standalone", static: "static", node: "node" };
-          const profile = process.env.INPUT_PROFILE || profiles[config.profile] || "";
-          const appName = process.env.INPUT_APP_NAME || deploy.appName || process.env.GITHUB_REPOSITORY.split("/")[1];
-          const values = {
-            DEPLOY_PROFILE: profile,
-            APP_NAME: appName,
-            NODE_VERSION_FILE: process.env.INPUT_NODE_VERSION_FILE || deploy.nodeVersionFile || "",
-            INSTALL_COMMAND: process.env.INPUT_INSTALL_COMMAND || deploy.installCommand || "",
-            BUILD_COMMAND: process.env.INPUT_BUILD_COMMAND || deploy.buildCommand || "",
-            OUTPUT_DIRECTORY: process.env.INPUT_OUTPUT_DIRECTORY || deploy.outputDirectory || "",
-            ENTRY_FILE: process.env.INPUT_ENTRY_FILE || deploy.entryFile || "",
-            HEALTHCHECK_URL: process.env.INPUT_HEALTHCHECK_URL || deploy.healthcheckUrl || "",
-            SYSTEMD_UNIT: `${appName}.service`,
-            APP_DIRECTORY: `/all-apps/${appName}`,
-          };
-          if (!["static", "node", "next-standalone"].includes(values.DEPLOY_PROFILE)) {
-            throw new Error("framework.config.json needs profile static-web, node-server, or next-standalone.");
-          }
-          if (!/^[A-Za-z0-9_][A-Za-z0-9._-]{0,99}$/.test(values.APP_NAME)) {
-            throw new Error("Application name must be one safe folder name.");
-          }
-          for (const key of ["NODE_VERSION_FILE", "INSTALL_COMMAND", "BUILD_COMMAND", "OUTPUT_DIRECTORY", "ENTRY_FILE"]) {
-            if (!values[key]) throw new Error(`framework.config.json is missing deploy settings for ${key}.`);
-          }
-          fs.appendFileSync(process.env.GITHUB_ENV, Object.entries(values).map(([key, value]) => `${key}=${value}`).join("\n") + "\n");
-          console.log(`Application directory is ${values.APP_DIRECTORY}`);
-          NODE
-
-      - name: Detect the package manager
-        id: package-manager
-        shell: bash
-        run: |
-          set -euo pipefail
+          test -f package.json || { echo "package.json is missing."; exit 1; }
+          app_name="${GITHUB_REPOSITORY#*/}"
+          if [[ ! "${app_name}" =~ ^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?$ ]]; then
+            echo "The repository name '${app_name}' cannot be a subdomain. Use letters, digits, and hyphens only."
+            exit 1
+          fi
           manager=npm
           cache=
-          if [[ -f pnpm-lock.yaml ]]; then
-            manager=pnpm
-            cache=pnpm
-          elif [[ -f yarn.lock ]]; then
-            manager=yarn
-            cache=yarn
-          elif [[ -f package-lock.json || -f npm-shrinkwrap.json ]]; then
-            cache=npm
+          if [[ -f pnpm-lock.yaml ]]; then manager=pnpm; cache=pnpm
+          elif [[ -f yarn.lock ]]; then manager=yarn; cache=yarn
+          elif [[ -f package-lock.json ]]; then cache=npm
           fi
+          node_version_file=
+          node_version=22
+          for candidate in .nvmrc .node-version; do
+            if [[ -f "${candidate}" ]]; then node_version_file="${candidate}"; node_version=; break; fi
+          done
+          has_build=$(node -p 'Boolean(require("./package.json").scripts?.build)')
+          has_start=$(node -p 'Boolean(require("./package.json").scripts?.start)')
+          kind=static
+          if [[ "${has_start}" == "true" ]]; then kind=server; fi
+          host_name="$(printf '%s' "${app_name}" | tr '[:upper:]' '[:lower:]').${DOMAIN}"
+          {
+            echo "APP_NAME=${app_name}"
+            echo "APP_DIRECTORY=${DEPLOY_ROOT}/${app_name}"
+            echo "APP_KIND=${kind}"
+            echo "HOST_NAME=${host_name}"
+            echo "PACKAGE_MANAGER=${manager}"
+            echo "HAS_BUILD=${has_build}"
+          } >> "$GITHUB_ENV"
           echo "manager=${manager}" >> "$GITHUB_OUTPUT"
           echo "cache=${cache}" >> "$GITHUB_OUTPUT"
+          echo "node_version_file=${node_version_file}" >> "$GITHUB_OUTPUT"
+          echo "node_version=${node_version}" >> "$GITHUB_OUTPUT"
+          echo "${app_name} is a ${kind} app built with ${manager}. It deploys to ${DEPLOY_ROOT}/${app_name} and https://${host_name}."
 
       - name: Install pnpm
-        if: steps.package-manager.outputs.manager == 'pnpm'
+        if: steps.app.outputs.manager == 'pnpm'
         uses: pnpm/action-setup@v4
 
       - name: Enable Yarn
-        if: steps.package-manager.outputs.manager == 'yarn'
+        if: steps.app.outputs.manager == 'yarn'
         shell: bash
         run: corepack enable
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version-file: ${{ env.NODE_VERSION_FILE }}
-          cache: ${{ steps.package-manager.outputs.cache }}
+          node-version-file: ${{ steps.app.outputs.node_version_file }}
+          node-version: ${{ steps.app.outputs.node_version }}
+          cache: ${{ steps.app.outputs.cache }}
 
       - name: Install dependencies
         shell: bash
-        run: bash --noprofile --norc -c "${INSTALL_COMMAND}"
+        run: |
+          set -euo pipefail
+          case "${PACKAGE_MANAGER}" in
+            pnpm) pnpm install --frozen-lockfile ;;
+            yarn) yarn install --frozen-lockfile ;;
+            npm) if [[ -f package-lock.json ]]; then npm ci; else npm install; fi ;;
+          esac
 
       - name: Build
+        if: env.HAS_BUILD == 'true'
         shell: bash
-        run: bash --noprofile --norc -c "${BUILD_COMMAND}"
+        run: ${PACKAGE_MANAGER} run build
 
-      - name: Assemble the Next.js standalone directory
-        if: env.DEPLOY_PROFILE == 'next-standalone'
+      - name: Find the files to upload
         shell: bash
         run: |
           set -euo pipefail
-          mkdir -p "${OUTPUT_DIRECTORY}/.next"
-          if [[ -d .next/static ]]; then
-            rm -rf "${OUTPUT_DIRECTORY}/.next/static"
-            cp -a .next/static "${OUTPUT_DIRECTORY}/.next/static"
+          source_directory=.
+          if [[ "${APP_KIND}" == "static" ]]; then
+            source_directory=
+            for candidate in out dist build; do
+              if [[ -f "${candidate}/index.html" ]]; then source_directory="${candidate}"; break; fi
+            done
+            test -n "${source_directory}" || {
+              echo "A static site needs out/index.html, dist/index.html, or build/index.html after the build. A server app needs a start script."
+              exit 1
+            }
           fi
-          if [[ -d public ]]; then
-            rm -rf "${OUTPUT_DIRECTORY}/public"
-            cp -a public "${OUTPUT_DIRECTORY}/public"
-          fi
-
-      - name: Check the build output
-        shell: bash
-        run: test -s "${OUTPUT_DIRECTORY}/${ENTRY_FILE}" || { echo "${ENTRY_FILE} is missing from ${OUTPUT_DIRECTORY}."; exit 1; }
+          echo "SOURCE_DIRECTORY=${source_directory}" >> "$GITHUB_ENV"
 
       - name: Configure SSH
         shell: bash
@@ -184,70 +145,132 @@ jobs:
           chmod 600 ~/.ssh/deploy_key
           ssh-keyscan -t ed25519 "${VPS_HOST}" > ~/.ssh/known_hosts
           chmod 644 ~/.ssh/known_hosts
+          echo "SSH_COMMAND=ssh -i ${HOME}/.ssh/deploy_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=${HOME}/.ssh/known_hosts -o GlobalKnownHostsFile=/dev/null -o ConnectTimeout=10" >> "$GITHUB_ENV"
 
       - name: Upload
         shell: bash
         run: |
           set -euo pipefail
-          ssh_command="ssh -i ${HOME}/.ssh/deploy_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=${HOME}/.ssh/known_hosts -o GlobalKnownHostsFile=/dev/null -o ConnectTimeout=10"
           remote="${VPS_USER}@${VPS_HOST}"
-          exclude_modules=()
-          if [[ "${DEPLOY_PROFILE}" == "static" ]]; then
-            exclude_modules=(--exclude 'node_modules')
-          fi
-          ${ssh_command} "${remote}" "mkdir -p -- $(printf '%q' "${APP_DIRECTORY}")"
+          ${SSH_COMMAND} "${remote}" "mkdir -p -- '${APP_DIRECTORY}'"
           rsync -az --delete \
             --exclude '/data/' \
             --exclude '.git' \
             --exclude '.github' \
             --exclude '.env' \
             --exclude '.env.*' \
-            "${exclude_modules[@]}" \
-            -e "${ssh_command}" "${OUTPUT_DIRECTORY}/" "${remote}:${APP_DIRECTORY}/"
+            -e "${SSH_COMMAND}" "${SOURCE_DIRECTORY}/" "${remote}:${APP_DIRECTORY}/"
 
-      - name: Start the service
-        if: env.DEPLOY_PROFILE != 'static'
+      - name: Run the app and route its subdomain
         shell: bash
         run: |
           set -euo pipefail
-          ssh_command="ssh -i ${HOME}/.ssh/deploy_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=${HOME}/.ssh/known_hosts -o GlobalKnownHostsFile=/dev/null -o ConnectTimeout=10"
-          remote="${VPS_USER}@${VPS_HOST}"
-          ${ssh_command} "${remote}" "bash -s" <<EOF
+          home_hosts=
+          if [[ "${APP_NAME}" == "${HOME_APP}" ]]; then home_hosts="${DOMAIN}, www.${DOMAIN}, http://${VPS_HOST}, "; fi
+          ${SSH_COMMAND} "${VPS_USER}@${VPS_HOST}" \
+            "APP_NAME='${APP_NAME}' APP_DIRECTORY='${APP_DIRECTORY}' APP_KIND='${APP_KIND}' SITE_ADDRESSES='${home_hosts}${HOST_NAME}' bash -s" <<'REMOTE'
           set -euo pipefail
-          if ! command -v node >/dev/null || ! command -v npm >/dev/null; then
-            apt-get update
-            apt-get install -y ca-certificates curl
-            curl -fsSL https://deb.nodesource.com/setup_22.x | bash -
-            apt-get install -y nodejs
+          exec 9>/var/lock/all-apps-deploy.lock
+          flock 9
+
+          unit_file="/etc/systemd/system/${APP_NAME}.service"
+          site_file="/etc/caddy/sites/${APP_NAME}.caddy"
+          mkdir -p /etc/caddy/sites
+
+          if [[ "${APP_KIND}" == "server" ]]; then
+            if ! command -v node >/dev/null || ! command -v npm >/dev/null; then
+              apt-get update
+              apt-get install -y ca-certificates curl
+              curl -fsSL https://deb.nodesource.com/setup_22.x | bash -
+              apt-get install -y nodejs
+            fi
+            port=
+            if [[ -f "${unit_file}" ]]; then port="$(sed -n 's/^Environment=PORT=//p' "${unit_file}" | head -n 1)"; fi
+            if [[ -z "${port}" ]]; then
+              taken="$(cat /etc/systemd/system/*.service | sed -n 's/^Environment=PORT=//p')"
+              port=3001
+              while grep -qx "${port}" <<<"${taken}" || ss -ltnH "sport = :${port}" | grep -q .; do port=$((port + 1)); done
+            fi
+            printf '%s\n' \
+              '[Unit]' \
+              "Description=${APP_NAME}" \
+              'After=network.target' \
+              '' \
+              '[Service]' \
+              'Type=simple' \
+              'User=root' \
+              "WorkingDirectory=${APP_DIRECTORY}" \
+              'Environment=NODE_ENV=production' \
+              "Environment=PORT=${port}" \
+              'ExecStart=/usr/bin/npm start' \
+              'Restart=on-failure' \
+              'RestartSec=3' \
+              '' \
+              '[Install]' \
+              'WantedBy=multi-user.target' \
+              > "${unit_file}"
+            systemctl daemon-reload
+            systemctl enable "${APP_NAME}.service"
+            systemctl restart "${APP_NAME}.service"
+            for attempt in $(seq 1 30); do
+              if curl -s -o /dev/null --max-time 2 "http://127.0.0.1:${port}/"; then break; fi
+              if [[ "${attempt}" == 30 ]]; then
+                echo "${APP_NAME} did not answer on port ${port}. The app must listen on the PORT environment variable. Read journalctl -u ${APP_NAME} on the server."
+                exit 1
+              fi
+              sleep 1
+            done
+            printf '%s {\n\treverse_proxy 127.0.0.1:%s\n}\n' "${SITE_ADDRESSES}" "${port}" > "${site_file}"
+          else
+            if [[ -f "${unit_file}" ]]; then
+              systemctl disable --now "${APP_NAME}.service" || true
+              rm -f "${unit_file}"
+              systemctl daemon-reload
+            fi
+            printf '%s {\n\troot * %s\n\ttry_files {path} {path}.html {path}/index.html\n\tfile_server\n}\n' "${SITE_ADDRESSES}" "${APP_DIRECTORY}" > "${site_file}"
           fi
-          printf '%s\n' \
-            '[Unit]' \
-            "Description=${APP_NAME}" \
-            'After=network.target' \
-            '' \
-            '[Service]' \
-            'Type=simple' \
-            'User=root' \
-            "WorkingDirectory=${APP_DIRECTORY}" \
-            'Environment=NODE_ENV=production' \
-            'ExecStart=/usr/bin/npm start' \
-            'Restart=on-failure' \
-            'RestartSec=3' \
-            '' \
-            '[Install]' \
-            'WantedBy=multi-user.target' \
-            > "/etc/systemd/system/${SYSTEMD_UNIT}"
-          systemctl daemon-reload
-          systemctl enable "${SYSTEMD_UNIT}"
-          systemctl restart "${SYSTEMD_UNIT}"
+
+          printf '%s\n' '# Managed by the App-Framework deploy workflow. Each app has a file in /etc/caddy/sites.' 'import /etc/caddy/sites/*.caddy' > /etc/caddy/Caddyfile
+          if ! command -v caddy >/dev/null; then
+            apt-get update
+            apt-get install -y debian-keyring debian-archive-keyring apt-transport-https curl gnupg
+            curl -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/gpg.key' | gpg --batch --yes --dearmor -o /usr/share/keyrings/caddy-stable-archive-keyring.gpg
+            curl -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/debian.deb.txt' > /etc/apt/sources.list.d/caddy-stable.list
+            apt-get update
+            DEBIAN_FRONTEND=noninteractive apt-get install -y -o Dpkg::Options::=--force-confold caddy
+          fi
+          caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+          blocking="$(ss -ltnpH 'sport = :80' | grep -v caddy || true)"
+          if [[ -n "${blocking}" ]]; then
+            echo "Port 80 is held by another program, so Caddy cannot serve the apps: ${blocking}"
+            exit 1
+          fi
           if command -v ufw >/dev/null && ufw status | grep -qi 'Status: active'; then
             ufw allow 80/tcp
+            ufw allow 443/tcp
           fi
-          EOF
-          if [[ -n "${HEALTHCHECK_URL}" ]]; then
-            ${ssh_command} "${remote}" "sleep 2; curl -fsS --retry 5 --retry-connrefused --max-time 20 $(printf '%q' "${HEALTHCHECK_URL}") >/dev/null" \
-              || { echo "Health check failed. Read journalctl -u ${SYSTEMD_UNIT} on the server."; exit 1; }
+          systemctl enable caddy
+          if systemctl is-active --quiet caddy; then systemctl reload caddy; else systemctl restart caddy; fi
+          REMOTE
+
+      - name: Check https://<app>.clain.au
+        shell: bash
+        run: |
+          set -euo pipefail
+          resolved="$(getent ahostsv4 "${HOST_NAME}" | awk 'NR == 1 { print $1 }' || true)"
+          if [[ "${resolved}" != "${VPS_HOST}" ]]; then
+            echo "::warning::${APP_NAME} is running on the server, but ${HOST_NAME} does not point to ${VPS_HOST} yet. Add the DNS record *.${DOMAIN} -> ${VPS_HOST}."
+            exit 0
           fi
+          for attempt in $(seq 1 30); do
+            if curl -sS -o /dev/null --max-time 10 "https://${HOST_NAME}/"; then
+              echo "Live at https://${HOST_NAME}"
+              exit 0
+            fi
+            sleep 3
+          done
+          echo "https://${HOST_NAME} did not answer over HTTPS. Read journalctl -u caddy on the server."
+          exit 1
 
       - name: Remove the SSH key
         if: always()

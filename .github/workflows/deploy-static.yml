@@ -1,29 +1,8 @@
-# Compatibility wrapper. New callers should use deploy.yml@main with profile: static.
+# Compatibility wrapper. New callers use deploy.yml@main directly.
 name: Deploy static site
 
 on:
   workflow_call:
-    inputs:
-      app_name:
-        description: Folder name under /all-apps. Defaults to the repository name.
-        required: false
-        type: string
-        default: ""
-      node_version_file:
-        required: true
-        type: string
-      install_command:
-        required: true
-        type: string
-      build_command:
-        required: true
-        type: string
-      output_directory:
-        required: true
-        type: string
-      entry_file:
-        required: true
-        type: string
     secrets:
       VPS_SSH_KEY:
         required: true
@@ -34,13 +13,5 @@ permissions:
 jobs:
   deploy:
     uses: Clain-Apps/App-Framework/.github/workflows/deploy.yml@main
-    with:
-      profile: static
-      app_name: ${{ inputs.app_name }}
-      node_version_file: ${{ inputs.node_version_file }}
-      install_command: ${{ inputs.install_command }}
-      build_command: ${{ inputs.build_command }}
-      output_directory: ${{ inputs.output_directory }}
-      entry_file: ${{ inputs.entry_file }}
     secrets:
       VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}

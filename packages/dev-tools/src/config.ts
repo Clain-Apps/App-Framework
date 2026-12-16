@@ -8,30 +8,16 @@ export const LEGACY_DEPLOY_CALLER_MARKER = "# managed-by: @app-framework/dev-too
 export const DEPLOY_CAPABILITY_ID = "deploy";
 export const LEGACY_DEPLOY_CAPABILITY_ID = "deploy-static";
 
-export const WORKFLOW_PROFILES = {
-  "static-web": "static",
-  "node-server": "node",
-  "next-standalone": "next-standalone",
-} as const;
-
-export type WorkflowProfile = (typeof WORKFLOW_PROFILES)[keyof typeof WORKFLOW_PROFILES];
-
-export type DeploySettings = {
-  nodeVersionFile: string;
-  installCommand: string;
-  buildCommand: string;
-  outputDirectory: string;
-  entryFile: string;
-  appName?: string;
-  systemdUnit?: string;
-  healthcheckUrl?: string;
+const RETIRED_SETTINGS: Record<string, string> = {
+  profile:
+    "profile is no longer used. The shared deploy workflow treats an app with a start script as a server and any other app as a static site.",
+  deploy:
+    "deploy settings are no longer used. The shared deploy workflow works out the build, the start command, and the address from the repository.",
 };
 
 export type ConsumerConfig = {
-  profile?: string;
   capabilities?: Record<string, boolean>;
   workflowRef?: string;
-  deploy?: DeploySettings;
 };
 
 export type ConfigReadResult =
@@ -57,14 +43,9 @@ export function parseConsumerConfig(value: unknown): { ok: true; config: Consume
   if (!isRecord(value)) return { ok: false, errors: ["framework.config.json must be an object."] };
   const errors: string[] = [];
   for (const key of Object.keys(value)) {
-    if (!["profile", "capabilities", "workflowRef", "deploy"].includes(key)) {
-      errors.push(`${key} is not a framework setting.`);
-    }
-  }
-  let profile: string | undefined;
-  if (value.profile !== undefined) {
-    if (typeof value.profile !== "string" || value.profile.length === 0) errors.push("profile must be a string.");
-    else profile = value.profile;
+    const retired = RETIRED_SETTINGS[key];
+    if (retired !== undefined) errors.push(retired);
+    else if (!["capabilities", "workflowRef"].includes(key)) errors.push(`${key} is not a framework setting.`);
   }
   let capabilities: Record<string, boolean> | undefined;
   if (value.capabilities !== undefined) {
@@ -82,13 +63,10 @@ export function parseConsumerConfig(value: unknown): { ok: true; config: Consume
     if (typeof value.workflowRef !== "string") errors.push("workflowRef must be a string.");
     else workflowRef = value.workflowRef;
   }
-  const deploy = parseDeploy(value.deploy, errors);
   if (errors.length > 0) return { ok: false, errors };
   const config: ConsumerConfig = {};
-  if (profile !== undefined) config.profile = profile;
   if (capabilities !== undefined) config.capabilities = capabilities;
   if (workflowRef !== undefined) config.workflowRef = workflowRef;
-  if (deploy !== undefined) config.deploy = deploy;
   return { ok: true, config };
 }
 
@@ -105,14 +83,12 @@ export function integrationDefaults(): ConsumerConfig {
 
 export function renderConsumerConfig(config: ConsumerConfig): string {
   const body: Record<string, unknown> = {};
-  if (config.profile !== undefined) body.profile = config.profile;
   if (config.capabilities !== undefined) {
     body.capabilities = Object.fromEntries(
       Object.entries(config.capabilities).sort(([left], [right]) => left.localeCompare(right)),
     );
   }
   if (config.workflowRef !== undefined) body.workflowRef = config.workflowRef;
-  if (config.deploy !== undefined) body.deploy = config.deploy;
   return `${JSON.stringify(body, null, 2)}\n`;
 }
 
@@ -128,40 +104,18 @@ export function isManagedDeployCaller(text: string): boolean {
   );
 }
 
-export function workflowProfile(profile: string): WorkflowProfile | undefined {
-  if (profile === "static-web" || profile === "node-server" || profile === "next-standalone") {
-    return WORKFLOW_PROFILES[profile];
-  }
-  return undefined;
-}
-
-export function isCapabilityCompatible(capability: Capability, profile: string | undefined): boolean {
-  if (capability.compatibility.profiles.length === 0) return true;
-  return profile !== undefined && capability.compatibility.profiles.includes(profile);
-}
-
 export function selectCapabilities(
   manifest: CapabilityManifest,
   config: ConsumerConfig,
 ): { selected: Set<string>; errors: string[] } {
-  if (config.profile !== undefined) {
-    const profile = manifest.profiles.find((item) => item.id === config.profile);
-    if (profile === undefined) {
-      const known = manifest.profiles.map((item) => `${item.id} (${item.limitations})`).join("; ");
-      return { selected: new Set(), errors: [`Profile "${config.profile}" is not implemented. Implemented profiles: ${known}.`] };
-    }
-  }
-
-  const applicable = selectableCapabilities(manifest, config.profile);
+  const applicable = selectableCapabilities(manifest);
   if (config.capabilities === undefined) {
     const selected = new Set(
       applicable
         .filter((capability) => capability.enablement === "mandatory" || capability.enablement === "default-enabled")
         .map((capability) => capability.id),
     );
-    if (deploySettingsPresent(config) && applicable.some((capability) => capability.id === DEPLOY_CAPABILITY_ID)) {
-      selected.add(DEPLOY_CAPABILITY_ID);
-    }
+    if (config.workflowRef !== undefined) selected.add(DEPLOY_CAPABILITY_ID);
     return { selected, errors: [] };
   }
 
@@ -178,40 +132,21 @@ export function selectCapabilities(
       errors.push(`${id} is maintained in App-Framework and cannot be selected.`);
       continue;
     }
-    if (!isCapabilityCompatible(capability, config.profile)) {
-      if (!enabled) continue;
-      if (capability.compatibility.profiles.length > 0 && config.profile === undefined) {
-        errors.push(`${id} requires a deploy profile (${capability.compatibility.profiles.join(", ")}).`);
-        continue;
-      }
-      errors.push(`${id} is not compatible with profile ${config.profile}.`);
-      continue;
-    }
     if (enabled) selected.add(id);
   }
-  if (
-    declared[DEPLOY_CAPABILITY_ID] === undefined &&
-    deploySettingsPresent(config) &&
-    applicable.some((capability) => capability.id === DEPLOY_CAPABILITY_ID)
-  ) {
+  if (declared[DEPLOY_CAPABILITY_ID] === undefined && config.workflowRef !== undefined) {
     selected.add(DEPLOY_CAPABILITY_ID);
   }
   for (const capability of applicable) {
     if (capability.enablement === "mandatory" && declared[capability.id] !== true) {
-      errors.push(
-        config.profile === undefined
-          ? `${capability.id} is mandatory.`
-          : `${capability.id} is mandatory for profile ${config.profile}.`,
-      );
+      errors.push(`${capability.id} is mandatory.`);
     }
   }
   return { selected, errors };
 }
 
-export function selectableCapabilities(manifest: CapabilityManifest, profile: string | undefined): Capability[] {
-  return manifest.capabilities.filter(
-    (capability) => capability.selectable && isCapabilityCompatible(capability, profile),
-  );
+export function selectableCapabilities(manifest: CapabilityManifest): Capability[] {
+  return manifest.capabilities.filter((capability) => capability.selectable);
 }
 
 export function validateDeploySelection(
@@ -222,12 +157,7 @@ export function validateDeploySelection(
   const errors: string[] = [];
   if (!selected.has(DEPLOY_CAPABILITY_ID)) {
     if (config.workflowRef !== undefined) errors.push("workflowRef is set while deploy is off.");
-    if (config.deploy !== undefined) errors.push("deploy settings are set while deploy is off.");
     return errors;
-  }
-  const profile = workflowProfile(config.profile ?? "");
-  if (profile === undefined) {
-    errors.push('deploy requires profile "static-web", "node-server", or "next-standalone".');
   }
   if (config.workflowRef === undefined) {
     errors.push(
@@ -235,31 +165,6 @@ export function validateDeploySelection(
     );
   } else if (!workflowRefPattern(manifest).test(config.workflowRef)) {
     errors.push(`workflowRef "${config.workflowRef}" is not a supported ref.`);
-  } else if (config.workflowRef.startsWith("deploy-static-v") && profile !== "static") {
-    errors.push("deploy-static-vN pins the frozen static workflow and cannot deploy a server profile.");
-  }
-  if (config.deploy === undefined) {
-    errors.push("deploy requires deploy settings.");
-    return errors;
-  }
-  if (!isRelativePath(config.deploy.nodeVersionFile)) errors.push("deploy.nodeVersionFile must be a relative path.");
-  if (!isRelativePath(config.deploy.outputDirectory)) errors.push("deploy.outputDirectory must be a relative path.");
-  if (!isRelativePath(config.deploy.entryFile)) errors.push("deploy.entryFile must be a relative path.");
-  if (!isSingleLineCommand(config.deploy.installCommand)) errors.push("deploy.installCommand must be one line.");
-  if (!isSingleLineCommand(config.deploy.buildCommand)) errors.push("deploy.buildCommand must be one line.");
-  if (config.deploy.appName !== undefined && !isAppName(config.deploy.appName)) {
-    errors.push("deploy.appName must be one safe path segment.");
-  }
-  if (profile === "node" || profile === "next-standalone") {
-    if (config.deploy.systemdUnit === undefined || !isSystemdUnit(config.deploy.systemdUnit)) {
-      errors.push("deploy.systemdUnit must be a single .service name.");
-    }
-    if (config.deploy.healthcheckUrl === undefined || !isHealthcheckUrl(config.deploy.healthcheckUrl)) {
-      errors.push("deploy.healthcheckUrl must be an http or https URL.");
-    }
-  } else {
-    if (config.deploy.systemdUnit !== undefined) errors.push("deploy.systemdUnit is only used by server profiles.");
-    if (config.deploy.healthcheckUrl !== undefined) errors.push("deploy.healthcheckUrl is only used by server profiles.");
   }
   return errors;
 }
@@ -318,65 +223,6 @@ function canonicalizeCapabilityFlags(
     declared[canonical] = enabled;
   }
   return declared;
-}
-
-function deploySettingsPresent(config: ConsumerConfig): boolean {
-  return config.workflowRef !== undefined || config.deploy !== undefined;
-}
-
-function parseDeploy(value: unknown, errors: string[]): DeploySettings | undefined {
-  if (value === undefined) return undefined;
-  if (!isRecord(value)) {
-    errors.push("deploy must be an object.");
-    return undefined;
-  }
-  const required = ["nodeVersionFile", "installCommand", "buildCommand", "outputDirectory", "entryFile"] as const;
-  const optional = ["appName", "systemdUnit", "healthcheckUrl"] as const;
-  for (const key of Object.keys(value)) {
-    if (![...required, ...optional].includes(key as (typeof required)[number] | (typeof optional)[number])) {
-      errors.push(`deploy.${key} is not a deploy setting.`);
-    }
-  }
-  const settings: Partial<DeploySettings> = {};
-  for (const key of required) {
-    const entry = value[key];
-    if (typeof entry !== "string") errors.push(`deploy.${key} must be a string.`);
-    else settings[key] = entry;
-  }
-  for (const key of optional) {
-    const entry = value[key];
-    if (entry === undefined) continue;
-    if (typeof entry !== "string") errors.push(`deploy.${key} must be a string.`);
-    else settings[key] = entry;
-  }
-  if (required.some((key) => typeof settings[key] !== "string")) return undefined;
-  return settings as DeploySettings;
-}
-
-function isRelativePath(value: string): boolean {
-  return (
-    /^[A-Za-z0-9._/-]+$/.test(value) &&
-    !value.includes("..") &&
-    !value.startsWith("/") &&
-    value !== "." &&
-    !value.endsWith("/")
-  );
-}
-
-function isSingleLineCommand(value: string): boolean {
-  return value.length > 0 && !value.includes("\n") && !value.includes("\r") && !value.includes("${{") && !value.includes("\0");
-}
-
-function isAppName(value: string): boolean {
-  return /^[A-Za-z0-9_][A-Za-z0-9._-]{0,99}$/.test(value);
-}
-
-function isSystemdUnit(value: string): boolean {
-  return /^[A-Za-z0-9:_.-]+\.service$/.test(value);
-}
-
-function isHealthcheckUrl(value: string): boolean {
-  return /^https?:\/\/[A-Za-z0-9._~:/%?#@=-]+$/.test(value);
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

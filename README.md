@@ -27,7 +27,7 @@ Every application calls the same workflow:
 uses: Clain-Apps/App-Framework/.github/workflows/deploy.yml@deploy-v1
 ```
 
-A change on `main` applies on the next deployment for callers that follow `main`. Production callers pin `deploy-v1`. The workflow stays in this repository. Host, user, and `/all-apps` are fixed in the shared workflow. The only organisation secret is `VPS_SSH_KEY`. Each application is synced into `/all-apps/<app-name>/`. `app-name` may be set independently of the GitHub repository. Profiles are static, Node.js server, and Next.js standalone. The caller and the checks are in [`docs/consumer-contract.md`](docs/consumer-contract.md).
+A change on `main` applies on the next deployment for callers that follow `main`. Production callers pin `deploy-v1`. The workflow stays in this repository. Host, user, and `/all-apps` are fixed in the shared workflow. The only organisation secret is `VPS_SSH_KEY`. Each application is synced into `/all-apps/<repository-name>/` and served at `https://<repository-name>.clain.au` through Caddy, which the workflow sets up. AppHub is also served at `https://clain.au`. Applications set no deploy settings: an app with a `start` script runs as a service on `PORT`, and any other app is served from `out/`, `dist/`, or `build/`. The caller and the checks are in [`docs/consumer-contract.md`](docs/consumer-contract.md).
 
 ## Read next
 

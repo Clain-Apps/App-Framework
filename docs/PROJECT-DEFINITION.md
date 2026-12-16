@@ -68,12 +68,12 @@ Publishing, syncing, or moving a ref does not rewrite an application's product s
 
 Implemented and selectable for any JavaScript application:
 
-- `@app-framework/ui`, `@app-framework/app-config`, and `@app-framework/dev-tools` (source is here; registry install is blocked)
+- `@app-framework/ui`, `@app-framework/app-config`, and `@app-framework/dev-tools` (source is here; installed from GitHub Release files until the npm registry release exists)
 - Cursor standards in `standards/cursor`
 
-Implemented and selectable when a deploy profile is chosen and `framework deploy enable` is run:
+Implemented and selectable when `workflowRef` is set and `framework deploy enable` is run:
 
-- Application deployment: build, then sync into `/all-apps/<app-name>/`. Profiles are `static-web`, `node-server`, and `next-standalone`. `DEPLOY_ROOT` supplies `/all-apps`. `app-name` may be set independently of the GitHub repository.
+- Application deployment: build, sync into `/all-apps/<repository-name>/`, run the app when it has a `start` script, and serve it at `https://<repository-name>.clain.au`. AppHub is also served at `https://clain.au`. The application sets no deploy settings.
 
 Implemented and not selectable by an application:
 
@@ -81,13 +81,13 @@ Implemented and not selectable by an application:
 
 Planned only as catalogue entries: lint presets, database access, identity, billing, containers, and the rest of the candidate list. Those rows are not packages, and setup rejects their names.
 
-The static profile builds a directory of files. Server profiles restart a systemd unit and health-check it. None of the profiles build a container image.
+A static site is served from its built files. A server app runs as a systemd service on `PORT` and is checked before the run passes. Neither builds a container image.
 
 ## Distribution
 
 | Capability | Mechanism | Current state |
 | --- | --- | --- |
-| npm packages | registry | Unpublished. `scopeConfirmed` is false. On 5 November 2026 the registry org endpoints for `app-framework` and `clain-apps` returned 404, and this machine was not logged into npm. A 404 does not show who owns `@app-framework`. |
+| npm packages | GitHub Release file, later the registry | Each version is attached to a GitHub Release by `.github/workflows/packages.yml`. The registry release is blocked: `scopeConfirmed` is false. On 5 November 2026 the registry org endpoints for `app-framework` and `clain-apps` returned 404, and this machine was not logged into npm. A 404 does not show who owns `@app-framework`. |
 | Cursor standards | file copy | Available from a checkout, and from `framework adopt` / `framework upgrade`. |
 | Application deployment | `workflow_call` | The workflow file is in this repository. Another repository can call it after the file is on the default branch of `Clain-Apps/App-Framework`. |
 | Package release | this repository's release workflow | Skipped until the scope is confirmed. The manual publication steps are in [`architecture.md`](architecture.md). |

@@ -11,14 +11,6 @@ import { syncCursorStandards } from "../src/standards.js";
 
 const root = path.resolve(import.meta.dirname, "../../..");
 
-const deploy = {
-  nodeVersionFile: ".nvmrc",
-  installCommand: "pnpm install --frozen-lockfile",
-  buildCommand: "pnpm check",
-  outputDirectory: "out",
-  entryFile: "index.html",
-};
-
 function writeApp(config: unknown): string {
   const cwd = mkdtempSync(path.join(tmpdir(), "framework-setup-"));
   writeFileSync(path.join(cwd, "framework.config.json"), `${JSON.stringify(config, null, 2)}\n`);
@@ -64,8 +56,8 @@ describe("framework-setup", () => {
     expect(report).not.toContain("billing");
   });
 
-  it("sets up a static-web application without copying package source or editing its manifest", () => {
-    const cwd = writeApp({ profile: "static-web", workflowRef: "main", deploy });
+  it("sets up a deployed application without copying package source or editing its manifest", () => {
+    const cwd = writeApp({ workflowRef: "main" });
     const manifestBefore = readFileSync(path.join(cwd, "package.json"), "utf8");
     const sourceBefore = readFileSync(path.join(cwd, "src", "app.ts"), "utf8");
     try {
@@ -80,7 +72,6 @@ describe("framework-setup", () => {
       expect(applied.wrote).toBe(true);
       expect(applied.lines).toEqual([
         "framework-setup",
-        "  profile  static-web",
         "  app-config  blocked  @app-framework/app-config@0.1.0 is unpublished. No dependency was added.",
         "  cursor-standards  write  .cursor/rules/framework version 1.0.0",
         "  deploy  pending  Run framework deploy enable to write .github/workflows/deploy.yml. Adoption does not deploy.",
@@ -150,7 +141,6 @@ describe("framework-setup", () => {
 
   it("reports a stale framework rule in the plan and removes only that file when applied", () => {
     const cwd = writeApp({
-      profile: "static-web",
       capabilities: { "app-config": true, "cursor-standards": true, ui: false, "dev-tools": false, deploy: false },
     });
     try {
@@ -172,7 +162,7 @@ describe("framework-setup", () => {
   });
 
   it("leaves an application-owned deploy workflow in place", () => {
-    const cwd = writeApp({ profile: "static-web", workflowRef: "deploy-static-v1", deploy });
+    const cwd = writeApp({ workflowRef: "deploy-static-v1" });
     const owned = "name: Local\n";
     try {
       mkdirSync(path.join(cwd, ".github", "workflows"), { recursive: true });
@@ -190,9 +180,10 @@ describe("framework-setup", () => {
 
   it("rejects unknown, incompatible, and unsafe configuration", () => {
     const cases: Array<{ config: unknown; message: string }> = [
-      { config: { profile: "container" }, message: 'Profile "container" is not implemented' },
+      { config: { profile: "static-web" }, message: "profile is no longer used." },
+      { config: { workflowRef: "main", deploy: { outputDirectory: "out" } }, message: "deploy settings are no longer used." },
       {
-        config: { profile: "static-web", capabilities: { "app-config": true, billing: true } },
+        config: { capabilities: { "app-config": true, billing: true } },
         message: "billing is not an implemented capability.",
       },
       {
@@ -200,42 +191,16 @@ describe("framework-setup", () => {
         message: "app-config is mandatory.",
       },
       {
-        config: { profile: "static-web", capabilities: { "app-config": false } },
-        message: "app-config is mandatory for profile static-web.",
-      },
-      {
-        config: { profile: "static-web", capabilities: { "app-config": true, "package-release": true } },
+        config: { capabilities: { "app-config": true, "package-release": true } },
         message: "package-release is maintained in App-Framework and cannot be selected.",
       },
       {
-        config: { profile: "static-web", workflowRef: "main;rm", deploy },
+        config: { workflowRef: "main;rm" },
         message: 'workflowRef "main;rm" is not a supported ref.',
       },
       {
-        config: { profile: "static-web", workflowRef: "main", deploy: { ...deploy, outputDirectory: "../out" } },
-        message: "deploy.outputDirectory must be a relative path.",
-      },
-      {
-        config: { profile: "static-web", workflowRef: "main", deploy: { ...deploy, installCommand: "echo ${{ secrets.X }}" } },
-        message: "deploy.installCommand must be one line.",
-      },
-      {
-        config: { profile: "node-server", workflowRef: "main", deploy },
-        message: "deploy.systemdUnit must be a single .service name.",
-      },
-      {
-        config: {
-          profile: "next-standalone",
-          workflowRef: "deploy-static-v1",
-          deploy: {
-            ...deploy,
-            outputDirectory: ".next/standalone",
-            entryFile: "server.js",
-            systemdUnit: "allapps.service",
-            healthcheckUrl: "http://127.0.0.1:3000/health",
-          },
-        },
-        message: "deploy-static-vN pins the frozen static workflow and cannot deploy a server profile.",
+        config: { capabilities: { "app-config": true, deploy: true } },
+        message: "deploy requires workflowRef.",
       },
     ];
 
@@ -266,7 +231,7 @@ describe("framework-setup", () => {
   });
 
   it("checks for a standards update without writing", () => {
-    const cwd = writeApp({ profile: "static-web", workflowRef: "main", deploy });
+    const cwd = writeApp({ workflowRef: "main" });
     try {
       const checked = runSetup({ cwd, check: true });
       expect(checked.exitCode).toBe(0);
@@ -279,12 +244,10 @@ describe("framework-setup", () => {
     }
   });
 
-  it("quotes caller inputs and names a published package without installing it", () => {
+  it("renders a caller without inputs and names a published package without installing it", () => {
     const rendered = renderDeployCaller({
       repository: "Clain-Apps/App-Framework",
       workflowRef: "deploy-static-v1",
-      profile: "static-web",
-      deploy: { ...deploy, installCommand: 'echo "hi"' },
     });
     const parsed = parse(rendered) as {
       jobs: {
@@ -341,8 +304,7 @@ describe("framework-setup", () => {
     try {
       const result = runSetup({ cwd });
       expect(result.exitCode).toBe(0);
-      expect(result.lines).toContain("  profile  none");
-      expect(result.lines.some((line) => line.includes("  deploy  "))).toBe(false);
+      expect(result.lines).toContain("  deploy  off");
       expect(existsDirectory(path.join(cwd, ".github"))).toBe(false);
       expect(existsFile(path.join(cwd, ".cursor", "framework-standards.json"))).toBe(true);
     } finally {

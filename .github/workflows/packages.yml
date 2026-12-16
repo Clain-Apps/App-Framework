@@ -1,0 +1,57 @@
+# Builds every package in packages/ and attaches it to a GitHub Release, so an
+# application installs it straight from GitHub with npm, pnpm, or yarn:
+#   https://github.com/Clain-Apps/App-Framework/releases/download/<name>-v<version>/app-framework-<name>-<version>.tgz
+# A published release is never replaced. Bump the package version to publish a change.
+name: Packages
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "packages/**"
+      - "capabilities/**"
+      - "standards/**"
+      - ".github/workflows/packages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: packages
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - name: Attach new package versions to GitHub Releases
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          for directory in packages/*/; do
+            name="$(node -p "require('./${directory}package.json').name.split('/').pop()")"
+            version="$(node -p "require('./${directory}package.json').version")"
+            tag="${name}-v${version}"
+            if gh release view "${tag}" >/dev/null 2>&1; then
+              echo "${tag} is already published."
+              continue
+            fi
+            file="$(cd "${directory}" && npm pack --silent --pack-destination "${RUNNER_TEMP}" | tail -n 1)"
+            gh release create "${tag}" "${RUNNER_TEMP}/${file}" \
+              --target "${GITHUB_SHA}" \
+              --title "${tag}" \
+              --notes "Install: https://github.com/${GITHUB_REPOSITORY}/releases/download/${tag}/${file}"
+          done

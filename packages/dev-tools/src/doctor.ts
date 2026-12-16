@@ -12,7 +12,6 @@ import {
 } from "./config.js";
 import { planCaller } from "./setup.js";
 import { planStandards } from "./standards.js";
-import { readWorkspace } from "./workspace.js";
 
 export type DoctorStatus =
   | "not-integrated"
@@ -71,7 +70,7 @@ export async function runDoctor(options: DoctorOptions = {}): Promise<DoctorResu
   if (errors.length > 0) return summarized(header, "conflict", errors);
 
   const findings: Array<{ status: DoctorStatus; message: string }> = [];
-  inspectDeployCompatibility(cwd, loaded, configFile.config, selection.selected, findings);
+  inspectDeploySelection(selection.selected, findings);
   await inspectSelection(cwd, loaded, configFile.config, selection.selected, options, findings);
   inspectLegacyRequired(cwd, loaded, selection.selected, findings);
 
@@ -112,8 +111,8 @@ async function inspectSelection(
       continue;
     }
     if (capability.distribution.mechanism === "workflow-call" && capability.id === DEPLOY_CAPABILITY_ID) {
-      if (config.deploy === undefined || config.workflowRef === undefined || config.profile === undefined) continue;
-      const caller = planCaller(cwd, loaded.manifest.repository, config.workflowRef, config.profile, config.deploy);
+      if (config.workflowRef === undefined) continue;
+      const caller = planCaller(cwd, loaded.manifest.repository, config.workflowRef);
       if (caller.status === "conflict") {
         findings.push({ status: "conflict", message: caller.message });
       } else if (caller.status === "pending") {
@@ -122,7 +121,7 @@ async function inspectSelection(
           message: caller.message,
         });
       } else {
-        findings.push({ status: "integrated", message: `deploy ${config.profile} ${config.workflowRef}` });
+        findings.push({ status: "integrated", message: `deploy ${config.workflowRef}` });
       }
       continue;
     }
@@ -165,55 +164,15 @@ async function inspectSelection(
   }
 }
 
-function inspectDeployCompatibility(
-  cwd: string,
-  loaded: LoadedManifest,
-  config: ConsumerConfig,
+function inspectDeploySelection(
   selected: ReadonlySet<string>,
   findings: Array<{ status: DoctorStatus; message: string }>,
 ): void {
-  const profiles = loaded.manifest.profiles.map((profile) => profile.id).join(", ");
+  if (selected.has(DEPLOY_CAPABILITY_ID)) return;
   findings.push({
     status: "integrated",
-    message: `deploy profiles available: ${profiles}.`,
+    message: 'deploy is off. Adoption does not write a caller. Set "workflowRef": "main" and run framework deploy enable.',
   });
-  if (config.profile !== undefined) {
-    const profile = loaded.manifest.profiles.find((item) => item.id === config.profile);
-    if (profile !== undefined) {
-      findings.push({
-        status: "integrated",
-        message: `deploy profile ${profile.id}: ${profile.limitations}`,
-      });
-    }
-  }
-  if (!selected.has(DEPLOY_CAPABILITY_ID)) {
-    findings.push({
-      status: "integrated",
-      message: "deploy is off. Adoption does not write a caller. Run framework deploy enable after configuring a profile.",
-    });
-  }
-
-  const workspace = readWorkspace(cwd);
-  if (!workspace.ok) return;
-  const names = workspace.workspace.dependencyNames;
-  if (names.has("next")) {
-    findings.push({
-      status: "integrated",
-      message:
-        config.profile === "next-standalone" || config.profile === "static-web"
-          ? `Next.js is present and compatible with ${config.profile}.`
-          : "Next.js is present. Select next-standalone or static-web before enabling deploy.",
-    });
-  }
-  if (["express", "fastify", "koa"].some((name) => names.has(name))) {
-    findings.push({
-      status: "integrated",
-      message:
-        config.profile === "node-server"
-          ? "A Node.js server framework is present and compatible with node-server."
-          : "A Node.js server framework is present. Select node-server before enabling deploy.",
-    });
-  }
 }
 
 function inspectLegacyRequired(

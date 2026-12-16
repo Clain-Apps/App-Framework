@@ -21,16 +21,28 @@ describe("application deployment workflow", () => {
   it("is the shared deploy and only requires the SSH key secret", () => {
     expect(Object.keys(document.on ?? {})).toEqual(["workflow_call"]);
     expect(Object.keys(document.on?.workflow_call?.secrets ?? {})).toEqual(["VPS_SSH_KEY"]);
-    expect(document.on?.workflow_call?.inputs?.profile?.required).toBe(false);
+    expect(document.on?.workflow_call?.inputs).toBeUndefined();
     expect(document.jobs?.deploy?.env).toMatchObject({
       VPS_HOST: "195.114.14.111",
       VPS_USER: "root",
       DEPLOY_ROOT: "/all-apps",
+      DOMAIN: "clain.au",
+      HOME_APP: "AppHub",
     });
-    expect(workflow).toContain("framework.config.json");
-    expect(workflow).toContain("systemctl enable");
-    expect(workflow).toContain("npm start");
     expect(document.jobs?.deploy?.if).toContain(manifest.templateRepository);
+  });
+
+  it("reads no deploy settings from the application", () => {
+    expect(workflow).not.toContain("framework.config.json");
+    expect(workflow).toContain("GITHUB_REPOSITORY#*/");
+  });
+
+  it("runs server apps on PORT and routes every app through Caddy", () => {
+    expect(workflow).toContain("Environment=PORT=");
+    expect(workflow).toContain("npm start");
+    expect(workflow).toContain("reverse_proxy 127.0.0.1:");
+    expect(workflow).toContain("file_server");
+    expect(workflow).toContain("import /etc/caddy/sites/*.caddy");
   });
 });
 

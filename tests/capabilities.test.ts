@@ -35,11 +35,6 @@ describe("capability contract", () => {
     expect(loaded.manifest.repository).toBe("Clain-Apps/App-Framework");
     expect(loaded.manifest.templateRepository).toBe("Clain-Apps/App-Template");
     expect(loaded.manifest.deployRoot).toBe("/all-apps");
-    expect(loaded.manifest.profiles.map((profile) => profile.id)).toEqual([
-      "static-web",
-      "node-server",
-      "next-standalone",
-    ]);
 
     const scope = JSON.parse(readFileSync(path.join(root, "framework.scope.json"), "utf8")) as { scopeConfirmed: boolean };
     expect(scope.scopeConfirmed).toBe(false);

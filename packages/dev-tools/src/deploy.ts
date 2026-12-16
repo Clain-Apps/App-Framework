@@ -41,21 +41,16 @@ export function runDeployEnable(options: DeployEnableOptions = {}): SetupResult 
   const errors = [...selection.errors, ...validateDeploySelection(loaded.manifest, configFile.config, selection.selected)];
   if (errors.length > 0) return failAll(header, errors);
   if (!selection.selected.has(DEPLOY_CAPABILITY_ID)) {
-    return fail(header, "deploy is not selected. Set a deploy profile, workflowRef, and deploy settings first.");
+    return fail(header, 'deploy is not selected. Set "workflowRef": "main" in framework.config.json first.');
   }
 
-  const deploy = configFile.config.deploy;
   const workflowRef = configFile.config.workflowRef;
-  const profile = configFile.config.profile;
-  if (deploy === undefined || workflowRef === undefined || profile === undefined) {
-    return fail(header, "deploy requires workflowRef, profile, and deploy settings.");
-  }
+  if (workflowRef === undefined) return fail(header, "deploy requires workflowRef.");
 
-  const caller = planCaller(cwd, loaded.manifest.repository, workflowRef, profile, deploy);
+  const caller = planCaller(cwd, loaded.manifest.repository, workflowRef);
   const conflicts = findDeployConflicts(cwd, caller.file);
   const lines = [
     header,
-    `  profile  ${profile}`,
     formatLine({ capabilityId: DEPLOY_CAPABILITY_ID, status: caller.status, message: caller.message }),
   ];
 

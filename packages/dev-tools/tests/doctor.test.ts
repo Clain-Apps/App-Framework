@@ -44,17 +44,7 @@ describe("framework doctor", () => {
     try {
       writeFileSync(
         path.join(cwd, "framework.config.json"),
-        `${JSON.stringify({
-          profile: "static-web",
-          workflowRef: "main",
-          deploy: {
-            nodeVersionFile: ".nvmrc",
-            installCommand: "pnpm install --frozen-lockfile",
-            buildCommand: "pnpm check",
-            outputDirectory: "out",
-            entryFile: "index.html",
-          },
-        }, null, 2)}\n`,
+        `${JSON.stringify({ workflowRef: "main" }, null, 2)}\n`,
       );
       mkdirSync(path.join(cwd, ".github", "workflows"), { recursive: true });
       writeFileSync(path.join(cwd, ".github", "workflows", "deploy.yml"), "name: Local\n");

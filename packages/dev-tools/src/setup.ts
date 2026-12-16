@@ -10,7 +10,6 @@ import {
   selectableCapabilities,
   validateDeploySelection,
   type ConsumerConfig,
-  type DeploySettings
 } from "./config.js";
 import { applyStandards, planStandards } from "./standards.js";
 
@@ -52,12 +51,7 @@ export function packageSetupStatus(capability: Capability): { status: "blocked" 
   };
 }
 
-export function renderDeployCaller(input: {
-  repository: string;
-  workflowRef: string;
-  profile: string;
-  deploy: DeploySettings;
-}): string {
+export function renderDeployCaller(input: { repository: string; workflowRef: string }): string {
   const workflowFile = input.workflowRef.startsWith("deploy-static-v") ? "deploy-static.yml" : "deploy.yml";
   const uses = `${input.repository}/.github/workflows/${workflowFile}@${input.workflowRef}`;
   return [
@@ -120,7 +114,7 @@ export function runSetup(options: SetupOptions = {}): SetupResult {
   return {
     exitCode: applied.lines.some((line) => line.status === "conflict") ? 1 : 0,
     wrote: applied.wrote,
-    lines: [header, `  profile  ${configFile.config.profile ?? "none"}`, ...applied.lines.map(formatLine)],
+    lines: [header, ...applied.lines.map(formatLine)],
   };
 }
 
@@ -140,7 +134,7 @@ export function applyCapabilities(input: {
 
   const lines: ReportLine[] = [];
   let wrote = false;
-  const applicable = selectableCapabilities(input.loaded.manifest, input.config.profile).sort((left, right) =>
+  const applicable = selectableCapabilities(input.loaded.manifest).sort((left, right) =>
     left.id.localeCompare(right.id),
   );
 
@@ -192,13 +186,9 @@ export function applyCapabilities(input: {
     if (capability.distribution.mechanism !== "workflow-call" || capability.id !== DEPLOY_CAPABILITY_ID) {
       return { lines, wrote, errors: [`${capability.id} has no setup action.`] };
     }
-    const deploy = input.config.deploy;
     const workflowRef = input.config.workflowRef;
-    const profile = input.config.profile;
-    if (deploy === undefined || workflowRef === undefined || profile === undefined) {
-      return { lines, wrote, errors: ["deploy requires workflowRef, profile, and deploy settings."] };
-    }
-    const caller = planCaller(input.cwd, input.loaded.manifest.repository, workflowRef, profile, deploy);
+    if (workflowRef === undefined) return { lines, wrote, errors: ["deploy requires workflowRef."] };
+    const caller = planCaller(input.cwd, input.loaded.manifest.repository, workflowRef);
     lines.push({ capabilityId: capability.id, status: caller.status, message: caller.message });
   }
 
@@ -209,11 +199,9 @@ export function planCaller(
   cwd: string,
   repository: string,
   workflowRef: string,
-  profile: string,
-  deploy: DeploySettings,
 ): { status: "pending" | "unchanged" | "conflict"; message: string; file: string; contents: string } {
   const file = path.join(cwd, ".github", "workflows", "deploy.yml");
-  const contents = renderDeployCaller({ repository, workflowRef, profile, deploy });
+  const contents = renderDeployCaller({ repository, workflowRef });
   const current = readOptional(file);
   if (current === undefined) {
     return {
@@ -302,8 +290,4 @@ function equivalentText(current: string | undefined, next: string): boolean {
 function readOptional(file: string): string | undefined {
   if (!existsSync(file)) return undefined;
   return readFileSync(file, "utf8");
-}
-
-function yamlQuote(value: string): string {
-  return `"${value.replaceAll("\\", "\\\\").replaceAll('"', '\\"')}"`;
 }

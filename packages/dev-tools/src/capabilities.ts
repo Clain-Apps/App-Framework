@@ -27,7 +27,6 @@ export type Distribution =
 
 export type Compatibility = {
   node?: string;
-  profiles: string[];
   notes?: string;
 };
 
@@ -47,18 +46,11 @@ export type Capability = {
   distribution: Distribution;
 };
 
-export type Profile = {
-  id: string;
-  purpose: string;
-  limitations: string;
-};
-
 export type CapabilityManifest = {
   contractVersion: 1;
   repository: string;
   templateRepository: string;
   deployRoot: string;
-  profiles: Profile[];
   capabilities: Capability[];
 };
 
@@ -224,47 +216,18 @@ function parseManifest(value: unknown): CapabilityManifest {
   const templateRepository = readRepository(value.templateRepository, "templateRepository", errors);
   const deployRoot = typeof value.deployRoot === "string" ? value.deployRoot : "";
   if (!/^\/[A-Za-z0-9._-]+$/.test(deployRoot)) errors.push("deployRoot must be one absolute path segment.");
-  const profiles = parseProfiles(value.profiles, errors);
-  const capabilities = parseCapabilities(value.capabilities, profiles, errors);
+  const capabilities = parseCapabilities(value.capabilities, errors);
   if (errors.length > 0) throw new Error(errors.join("\n"));
   return {
     contractVersion: 1,
     repository,
     templateRepository,
     deployRoot,
-    profiles,
     capabilities,
   };
 }
 
-function parseProfiles(value: unknown, errors: string[]): Profile[] {
-  if (!Array.isArray(value) || value.length === 0) {
-    errors.push("profiles must list at least one profile.");
-    return [];
-  }
-  const profiles: Profile[] = [];
-  const seen = new Set<string>();
-  for (const entry of value) {
-    if (!isRecord(entry)) {
-      errors.push("Each profile must be an object.");
-      continue;
-    }
-    const id = typeof entry.id === "string" ? entry.id : "";
-    if (!/^[a-z][a-z0-9-]*$/.test(id)) errors.push(`Profile id "${id}" is not a lowercase identifier.`);
-    if (seen.has(id)) errors.push(`Profile ${id} is duplicated.`);
-    seen.add(id);
-    if (typeof entry.purpose !== "string" || entry.purpose.length === 0) errors.push(`Profile ${id} needs a purpose.`);
-    if (typeof entry.limitations !== "string" || entry.limitations.length === 0) {
-      errors.push(`Profile ${id} needs limitations.`);
-    }
-    if (typeof entry.purpose === "string" && typeof entry.limitations === "string" && id.length > 0) {
-      profiles.push({ id, purpose: entry.purpose, limitations: entry.limitations });
-    }
-  }
-  return profiles;
-}
-
-function parseCapabilities(value: unknown, profiles: readonly Profile[], errors: string[]): Capability[] {
+function parseCapabilities(value: unknown, errors: string[]): Capability[] {
   if (!Array.isArray(value) || value.length === 0) {
     errors.push("capabilities must list at least one capability.");
     return [];
@@ -272,9 +235,8 @@ function parseCapabilities(value: unknown, profiles: readonly Profile[], errors:
   const capabilities: Capability[] = [];
   const seenIds = new Set<string>();
   const seenCatalogues = new Set<string>();
-  const profileIds = new Set(profiles.map((profile) => profile.id));
   for (const entry of value) {
-    const capability = parseCapability(entry, profileIds, errors);
+    const capability = parseCapability(entry, errors);
     if (capability === undefined) continue;
     if (seenIds.has(capability.id)) errors.push(`Capability ${capability.id} is duplicated.`);
     if (seenCatalogues.has(capability.catalogue)) errors.push(`Catalogue entry ${capability.catalogue} is duplicated.`);
@@ -285,7 +247,7 @@ function parseCapabilities(value: unknown, profiles: readonly Profile[], errors:
   return capabilities;
 }
 
-function parseCapability(value: unknown, profileIds: ReadonlySet<string>, errors: string[]): Capability | undefined {
+function parseCapability(value: unknown, errors: string[]): Capability | undefined {
   if (!isRecord(value)) {
     errors.push("Each capability must be an object.");
     return undefined;
@@ -308,7 +270,7 @@ function parseCapability(value: unknown, profileIds: ReadonlySet<string>, errors
   if (typeof value.selectable !== "boolean") errors.push(`${label}.selectable must be a boolean.`);
   const dependencies = readStringList(value.dependencies, `${label}.dependencies`, errors);
   const configurationSchema = readSchema(value.configurationSchema, `${label}.configurationSchema`, errors);
-  const compatibility = readCompatibility(value.compatibility, profileIds, label, errors);
+  const compatibility = readCompatibility(value.compatibility, label, errors);
   const distribution = readDistribution(value.distribution, label, errors);
   if (
     type === undefined ||
@@ -336,25 +298,12 @@ function parseCapability(value: unknown, profileIds: ReadonlySet<string>, errors
   };
 }
 
-function readCompatibility(
-  value: unknown,
-  profileIds: ReadonlySet<string>,
-  label: string,
-  errors: string[],
-): Compatibility | undefined {
-  if (!isRecord(value) || !Array.isArray(value.profiles)) {
-    errors.push(`${label}.compatibility.profiles must be a list.`);
+function readCompatibility(value: unknown, label: string, errors: string[]): Compatibility | undefined {
+  if (!isRecord(value)) {
+    errors.push(`${label}.compatibility must be an object.`);
     return undefined;
   }
-  const profiles: string[] = [];
-  for (const profile of value.profiles) {
-    if (typeof profile !== "string" || !profileIds.has(profile)) {
-      errors.push(`${label} references an unknown profile.`);
-      return undefined;
-    }
-    profiles.push(profile);
-  }
-  const compatibility: Compatibility = { profiles };
+  const compatibility: Compatibility = {};
   if (value.node !== undefined) {
     if (typeof value.node !== "string" || value.node.length === 0) {
       errors.push(`${label}.compatibility.node must be a string.`);
