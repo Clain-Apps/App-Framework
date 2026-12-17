@@ -17,7 +17,7 @@ if (changeset.access !== "public") {
   process.exit(1);
 }
 
-for (const packageDir of ["packages/config", "packages/dev-tools", "packages/ui"]) {
+for (const packageDir of ["packages/config", "packages/dev-tools", "packages/realtime", "packages/ui"]) {
   const manifest = readJson(path.join(packageDir, "package.json"));
   if (manifest.private === true) {
     console.error(`${String(manifest.name)} is still private. Set private to false before publishing.`);

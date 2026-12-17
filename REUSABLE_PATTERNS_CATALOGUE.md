@@ -13,7 +13,7 @@ Implemented capabilities also have a machine-readable contract in [`capabilities
 Four classes cover every pattern:
 
 - **Core capability** — an implemented package or standard that an applicable profile requires or enables by default. In the fields below that is use `core` and status `implemented`.
-- **Optional capability** — an implemented package a product turns on when it needs it. Use is `optional` and status is `implemented`. None are implemented yet.
+- **Optional capability** — an implemented package a product turns on when it needs it. Use is `optional` and status is `implemented`. Realtime transport is the first.
 - **Shared standard or workflow** — category `standard` and status `implemented`. It is maintained here and consumed by reference.
 - **Candidate** — status `proposed` or `deferred`. A candidate is a documented pattern with no installable implementation.
 
@@ -117,14 +117,14 @@ Use is **core** when every application of that kind should consider it, and **op
 
 ### Realtime transport
 
-- Purpose: Optional reusable TypeScript WebSocket module using Socket.IO. Type-safe messaging, event broadcasting, rooms, authentication, and automatic reconnection, so an application can add real-time behaviour without rebuilding the communication layer. Product events and rules stay in the application. TODO: implement this module later. It is not built yet.
+- Purpose: Socket.IO connections served from the same Node.js process and port as a Next.js application. Typed events, rooms, broadcasting, handshake data for authentication, and automatic reconnection, so an application adds real-time behaviour without rebuilding the communication layer. Product events, rooms, and rules stay in the application.
 - Category: package
-- Location: no package yet
-- Status: proposed
+- Location: `packages/realtime` (`@app-framework/realtime/server`, `@app-framework/realtime/client`, and command `realtime-server`)
+- Status: implemented
 - Use: optional
-- Priority: next
-- Adoption: None until a package exists. Applications turn it on only when they need real-time messaging.
-- Dependencies: Socket.IO
+- Priority: now
+- Adoption: Install the GitHub Release file. Change the `dev` and `start` scripts to `realtime-server dev` and `realtime-server start`, call `handleRealtimeConnections` from `instrumentation.ts`, and call `connectRealtime` from a client component. The application must be a server app, not a static export.
+- Dependencies: `socket.io`, `socket.io-client`, and Next.js as a peer dependency
 
 ### Background jobs
 

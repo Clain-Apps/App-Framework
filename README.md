@@ -13,6 +13,7 @@ Shared packages, Cursor standards, and the deploy workflow for Clain-Apps applic
 | `app-config` | Typed environment values | GitHub Release file |
 | `ui` | Shared interface elements | GitHub Release file |
 | `dev-tools` | `framework` CLI | GitHub Release file |
+| `realtime` | Socket.IO on the same port as Next.js. Opt-in | GitHub Release file |
 | `cursor-standards` | Shared Cursor rules | `framework adopt` |
 | `deploy` | Shared deploy workflow | `workflowRef: "main"` |
 

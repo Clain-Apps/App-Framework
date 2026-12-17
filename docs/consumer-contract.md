@@ -13,6 +13,7 @@ List every implemented module as on or off:
     "cursor-standards": true,
     "deploy": true,
     "dev-tools": false,
+    "realtime": false,
     "ui": true
   },
   "workflowRef": "main"
@@ -29,7 +30,10 @@ Install a selected package from its GitHub Release file:
 pnpm add https://github.com/Clain-Apps/App-Framework/releases/download/app-config-v0.1.0/app-framework-app-config-0.1.0.tgz
 pnpm add https://github.com/Clain-Apps/App-Framework/releases/download/ui-v0.2.0/app-framework-ui-0.2.0.tgz
 pnpm add -D https://github.com/Clain-Apps/App-Framework/releases/download/dev-tools-v0.1.1/app-framework-dev-tools-0.1.1.tgz
+pnpm add https://github.com/Clain-Apps/App-Framework/releases/download/realtime-v0.1.0/app-framework-realtime-0.1.0.tgz
 ```
+
+`realtime` also changes the `dev` and `start` scripts to `realtime-server dev` and `realtime-server start`. Its README shows the rest of the integration.
 
 A published release is never replaced. Bump the package version to publish a change.
 

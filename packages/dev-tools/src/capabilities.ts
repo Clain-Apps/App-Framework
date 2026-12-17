@@ -7,6 +7,7 @@ const PACKAGE_DIRECTORIES: Record<string, string> = {
   "@app-framework/ui": "packages/ui",
   "@app-framework/app-config": "packages/config",
   "@app-framework/dev-tools": "packages/dev-tools",
+  "@app-framework/realtime": "packages/realtime",
 };
 
 export type CapabilityType = "core" | "optional" | "standard";

@@ -17,6 +17,7 @@ describe("package boundaries", () => {
     const config = readJson("packages/config/package.json");
     const tools = readJson("packages/dev-tools/package.json");
     const ui = readJson("packages/ui/package.json");
+    const realtime = readJson("packages/realtime/package.json");
     const changesets = readJson(".changeset/config.json");
     const npmScope = scope.npmScope;
 
@@ -24,6 +25,11 @@ describe("package boundaries", () => {
     expect(config.name).toBe(`${String(npmScope)}/app-config`);
     expect(tools.name).toBe(`${String(npmScope)}/dev-tools`);
     expect(ui.name).toBe(`${String(npmScope)}/ui`);
+    expect(realtime.name).toBe(`${String(npmScope)}/realtime`);
+    expect(Object.keys(realtime.exports as object)).toEqual(["./server", "./client"]);
+    expect(realtime.bin).toEqual({ "realtime-server": "./dist/bin/realtime-server.js" });
+    expect(realtime.dependencies).toEqual({ "socket.io": expect.any(String), "socket.io-client": expect.any(String) });
+    expect(realtime.peerDependencies).toEqual({ next: expect.any(String) });
     expect(Object.keys(config.exports as object)).toEqual(["."]);
     expect(Object.keys(tools.exports as object)).toEqual(["."]);
     expect(ui.exports).toEqual({
@@ -40,6 +46,7 @@ describe("package boundaries", () => {
     expect(tools.dependencies).toEqual({ semver: expect.any(String) });
     expect(Object.keys((tools.dependencies as object) ?? {})).not.toContain(config.name);
     expect(Object.keys((tools.dependencies as object) ?? {})).not.toContain(ui.name);
+    expect(Object.keys((tools.dependencies as object) ?? {})).not.toContain(realtime.name);
     expect(changesets.fixed).toEqual([]);
     expect(changesets.linked).toEqual([]);
     expect(changesets.updateInternalDependencies).toBe("patch");
@@ -52,6 +59,7 @@ describe("package boundaries", () => {
       expect(config.private).toBe(true);
       expect(tools.private).toBe(true);
       expect(ui.private).toBe(true);
+      expect(realtime.private).toBe(true);
       expect(changesets.access).toBe("restricted");
     }
   });

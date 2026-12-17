@@ -133,6 +133,7 @@ const implementedPatterns = [
   "UI primitives and design tokens",
   "Application configuration",
   "Framework update checker",
+  "Realtime transport",
   "Development conventions",
   "Application deployment",
   "Package release",

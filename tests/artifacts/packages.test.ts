@@ -133,6 +133,30 @@ describe("published build artifacts", () => {
     expect(packed).toContain("styles.css");
     expect(packed.some((file) => file.startsWith("src/") || file.startsWith("tests/"))).toBe(false);
   });
+
+  it("ships the realtime entries and the realtime-server command", async () => {
+    const packageDir = path.join(root, "packages/realtime");
+    const serverDeclaration = await readFile(path.join(packageDir, "dist/server.d.ts"), "utf8");
+    const serverEntry = await readFile(path.join(packageDir, "dist/server.js"), "utf8");
+    const clientDeclaration = await readFile(path.join(packageDir, "dist/client.d.ts"), "utf8");
+    const bin = await readFile(path.join(packageDir, "dist/bin/realtime-server.js"), "utf8");
+    for (const name of ["handleRealtimeConnections", "getRealtimeServer", "RealtimeConnectionHandler"]) {
+      expect(serverDeclaration).toContain(name);
+    }
+    expect(clientDeclaration).toContain("connectRealtime");
+    expect(serverEntry).not.toContain('from "socket.io"');
+    expect(bin.startsWith("#!/usr/bin/env node")).toBe(true);
+
+    const packed = await packFiles(packageDir);
+    expect(packed).toContain("dist/server.js");
+    expect(packed).toContain("dist/client.js");
+    expect(packed).toContain("dist/bin/realtime-server.js");
+    expect(packed.some((file) => file.startsWith("src/") || file.startsWith("tests/"))).toBe(false);
+
+    const usage = await runNode([path.join(packageDir, "dist/bin/realtime-server.js")]);
+    expect(usage.code).toBe(1);
+    expect(usage.stderr).toContain("realtime-server dev | realtime-server start");
+  });
 });
 
 async function packFiles(cwd: string): Promise<string[]> {

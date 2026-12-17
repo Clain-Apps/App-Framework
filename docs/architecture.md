@@ -7,6 +7,7 @@ Each package has one responsibility and one public entry.
 | `@app-framework/ui` | Shared interface elements and styles |
 | `@app-framework/app-config` | Typed environment values |
 | `@app-framework/dev-tools` | The `framework` CLI |
+| `@app-framework/realtime` | Socket.IO connections on the same process and port as Next.js |
 
 The packages do not depend on each other.
 

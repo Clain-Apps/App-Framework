@@ -59,7 +59,9 @@
       "location": "packages/dev-tools",
       "type": "core",
       "version": "0.1.1",
-      "dependencies": ["semver"],
+      "dependencies": [
+        "semver"
+      ],
       "configurationSchema": null,
       "integration": "Install the GitHub Release file as a development dependency, then run framework doctor.",
       "compatibility": {
@@ -74,6 +76,33 @@
         "packageName": "@app-framework/dev-tools",
         "dependencyField": "devDependencies",
         "sourceUrl": "https://github.com/Clain-Apps/App-Framework/releases/download/dev-tools-v0.1.1/app-framework-dev-tools-0.1.1.tgz"
+      }
+    },
+    {
+      "id": "realtime",
+      "catalogue": "Realtime transport",
+      "purpose": "Socket.IO connections served from the same Node.js process and port as the Next.js application, with typed events, rooms, broadcasting, and automatic reconnection.",
+      "location": "packages/realtime",
+      "type": "optional",
+      "version": "0.1.0",
+      "dependencies": [
+        "socket.io",
+        "socket.io-client"
+      ],
+      "configurationSchema": null,
+      "integration": "Install the GitHub Release file. Set the dev script to realtime-server dev and the start script to realtime-server start. Call handleRealtimeConnections from instrumentation.ts, and connectRealtime from a client component.",
+      "compatibility": {
+        "node": ">=22",
+        "notes": "Opt-in. Next.js 16 or later, as a peer dependency. The application must run as a server app with a start script, not a static export."
+      },
+      "enablement": "opt-in",
+      "selectable": true,
+      "distribution": {
+        "mechanism": "npm",
+        "status": "available",
+        "packageName": "@app-framework/realtime",
+        "dependencyField": "dependencies",
+        "sourceUrl": "https://github.com/Clain-Apps/App-Framework/releases/download/realtime-v0.1.0/app-framework-realtime-0.1.0.tgz"
       }
     },
     {
@@ -104,10 +133,14 @@
       "location": ".github/workflows/deploy.yml",
       "type": "standard",
       "version": "main",
-      "dependencies": ["VPS_SSH_KEY"],
+      "dependencies": [
+        "VPS_SSH_KEY"
+      ],
       "configurationSchema": {
         "type": "object",
-        "required": ["workflowRef"],
+        "required": [
+          "workflowRef"
+        ],
         "properties": {
           "workflowRef": {
             "type": "string",
