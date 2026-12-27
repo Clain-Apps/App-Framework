@@ -1,0 +1,9 @@
+{
+  "version": "1.0.0",
+  "files": {
+    "AGENTS.md": "0691bde9952b37a4",
+    "CLAUDE.md": "918b1c90559355ef",
+    ".claude/settings.json": "25d007898e226203",
+    "scripts/framework-sync.mjs": "ec81c1ad91230473"
+  }
+}

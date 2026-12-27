@@ -10,7 +10,6 @@ List every implemented module as on or off:
 {
   "capabilities": {
     "app-config": true,
-    "cursor-standards": true,
     "deploy": true,
     "dev-tools": false,
     "realtime": false,
@@ -29,7 +28,7 @@ Install a selected package from its GitHub Release file:
 ```bash
 pnpm add https://github.com/Clain-Apps/App-Framework/releases/download/app-config-v0.1.0/app-framework-app-config-0.1.0.tgz
 pnpm add https://github.com/Clain-Apps/App-Framework/releases/download/ui-v0.2.0/app-framework-ui-0.2.0.tgz
-pnpm add -D https://github.com/Clain-Apps/App-Framework/releases/download/dev-tools-v0.1.1/app-framework-dev-tools-0.1.1.tgz
+pnpm add -D https://github.com/Clain-Apps/App-Framework/releases/download/dev-tools-v0.2.0/app-framework-dev-tools-0.2.0.tgz
 pnpm add https://github.com/Clain-Apps/App-Framework/releases/download/realtime-v0.1.0/app-framework-realtime-0.1.0.tgz
 ```
 
@@ -48,7 +47,11 @@ pnpm framework upgrade
 pnpm framework deploy enable
 ```
 
-`framework doctor` reports whether the selected modules are installed and current. `framework adopt` copies Cursor standards and installs selected packages. `framework deploy enable` writes the caller. Adopt does not write the caller. `pnpm framework:setup` applies the current `framework.config.json`.
+`framework doctor` reports whether the selected modules are installed and current. `framework adopt` installs selected packages. `framework deploy enable` writes the caller. Adopt does not write the caller. `pnpm framework:setup` applies the current `framework.config.json`.
+
+## Shared agent rules
+
+`node scripts/framework-sync.mjs` copies the shared rules into `AGENTS.md` and records the version in `framework.lock.json`. Agents run it at the start of a session. A safe update is applied and reported; a breaking one waits for the owner.
 
 ## Application deployment
 

@@ -76,7 +76,6 @@ describe("framework adopt", () => {
       expect(config.profile).toBeUndefined();
       expect(config.capabilities).toEqual({
         "app-config": true,
-        "cursor-standards": true,
         "dev-tools": true,
         ui: true,
       });
@@ -96,7 +95,6 @@ describe("framework adopt", () => {
       });
       expect(again.exitCode).toBe(0);
       expect(again.lines).toContain("  config  unchanged  framework.config.json");
-      expect(again.lines).toContain("  cursor-standards  unchanged  version 1.0.0");
     } finally {
       rmSync(cwd, { recursive: true, force: true });
     }
@@ -104,7 +102,7 @@ describe("framework adopt", () => {
 
   it("keeps an existing valid configuration and reports a legacy deploy workflow", () => {
     const cwd = writeApp({
-      "framework.config.json": `${JSON.stringify({ capabilities: { "app-config": true, "cursor-standards": true, ui: false, "dev-tools": false } }, null, 2)}\n`,
+      "framework.config.json": `${JSON.stringify({ capabilities: { "app-config": true, ui: false, "dev-tools": false } }, null, 2)}\n`,
       ".github/workflows/deploy.yml": "name: Local\n",
     });
     try {
@@ -117,7 +115,7 @@ describe("framework adopt", () => {
       expect(result.lines.some((line) => line.includes("application-owned"))).toBe(true);
       expect(readFileSync(path.join(cwd, ".github", "workflows", "deploy.yml"), "utf8")).toBe("name: Local\n");
       expect(JSON.parse(readFileSync(path.join(cwd, "framework.config.json"), "utf8"))).toEqual({
-        capabilities: { "app-config": true, "cursor-standards": true, ui: false, "dev-tools": false },
+        capabilities: { "app-config": true, ui: false, "dev-tools": false },
       });
     } finally {
       rmSync(cwd, { recursive: true, force: true });

@@ -2,7 +2,7 @@
 
 ## App-Framework
 
-Reusable packages, Cursor standards, the deploy workflow, and the capability manifest. Candidates stay in the catalogue until they have an implementation.
+Reusable packages, shared agent rules, the deploy workflow, and the capability manifest. Candidates stay in the catalogue until they have an implementation.
 
 ## App-Template
 

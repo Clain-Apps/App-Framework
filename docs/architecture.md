@@ -11,7 +11,7 @@ Each package has one responsibility and one public entry.
 
 The packages do not depend on each other.
 
-Shared Cursor rules live in `standards/cursor`. `framework adopt` copies them into `.cursor/rules/framework`.
+Shared agent rules live in `standards/agents`. Each application pulls them with `scripts/framework-sync.mjs`.
 
 The deploy workflow is `.github/workflows/deploy.yml`. Applications call it. They do not copy it.
 

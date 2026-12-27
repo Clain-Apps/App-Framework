@@ -1,4 +1,3 @@
-import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -23,7 +22,6 @@ export type NpmDistribution = {
 
 export type Distribution =
   | NpmDistribution
-  | { mechanism: "file-sync"; status: "available" }
   | { mechanism: "workflow-call"; status: "available" }
   | { mechanism: "repository-workflow"; status: "available" };
 
@@ -60,7 +58,6 @@ export type FrameworkAssets = {
   mode: "repository" | "package";
   root: string;
   manifestPath: string;
-  standardsDir: string;
 };
 
 export type LoadedManifest = {
@@ -77,7 +74,6 @@ export function resolveFrameworkAssets(moduleUrl: string = import.meta.url): Fra
         mode: "repository",
         root: directory,
         manifestPath: path.join(directory, "capabilities", "manifest.json"),
-        standardsDir: path.join(directory, "standards", "cursor"),
       };
     }
     const parent = path.dirname(directory);
@@ -88,9 +84,8 @@ export function resolveFrameworkAssets(moduleUrl: string = import.meta.url): Fra
   const candidates = [path.join(start, "consumer"), path.resolve(start, "..", "dist", "consumer")];
   for (const candidate of candidates) {
     const manifestPath = path.join(candidate, "manifest.json");
-    const standardsDir = path.join(candidate, "standards", "cursor");
-    if (existsSync(manifestPath) && existsSync(path.join(standardsDir, "version.json"))) {
-      return { mode: "package", root: candidate, manifestPath, standardsDir };
+    if (existsSync(manifestPath)) {
+      return { mode: "package", root: candidate, manifestPath };
     }
   }
 
@@ -109,7 +104,6 @@ export function loadCapabilityManifest(moduleUrl: string = import.meta.url): Loa
     throw new Error(`Could not read ${assets.manifestPath}: ${message}`, { cause: error });
   }
   const manifest = parseManifest(parsed);
-  assertStandardsVersion(manifest, assets);
   if (assets.mode === "repository") {
     const scopePath = path.join(assets.root, "framework.scope.json");
     const scope = JSON.parse(readFileSync(scopePath, "utf8")) as unknown;
@@ -148,23 +142,6 @@ export function assertScopeAgreement(manifest: CapabilityManifest, scope: unknow
   }
 }
 
-export function readSourceCommit(assets: FrameworkAssets): string {
-  if (assets.mode === "repository") {
-    const result = spawnSync("git", ["rev-parse", "HEAD"], { cwd: assets.root, encoding: "utf8" });
-    const commit = (result.stdout ?? "").trim();
-    if (result.status !== 0 || !/^[0-9a-f]{40}$/.test(commit)) {
-      throw new Error("Could not read the framework commit.");
-    }
-    return commit;
-  }
-  const sourcePath = path.join(assets.root, "source.json");
-  const source = JSON.parse(readFileSync(sourcePath, "utf8")) as { commit?: unknown };
-  if (typeof source.commit !== "string" || !/^[0-9a-f]{40}$/.test(source.commit)) {
-    throw new Error("Packaged standards are missing a commit pin.");
-  }
-  return source.commit;
-}
-
 export function workflowRefPattern(manifest: CapabilityManifest): RegExp {
   const capability = manifest.capabilities.find((item) => item.id === "deploy");
   if (capability === undefined) throw new Error("deploy is missing from the capability manifest.");
@@ -177,17 +154,6 @@ export function workflowRefPattern(manifest: CapabilityManifest): RegExp {
     throw new Error("deploy configuration schema is missing workflowRef.pattern.");
   }
   return new RegExp(workflowRef.pattern);
-}
-
-function assertStandardsVersion(manifest: CapabilityManifest, assets: FrameworkAssets): void {
-  const capability = manifest.capabilities.find((item) => item.id === "cursor-standards");
-  if (capability === undefined) throw new Error("cursor-standards is missing from the capability manifest.");
-  const versionFile = JSON.parse(readFileSync(path.join(assets.standardsDir, "version.json"), "utf8")) as {
-    version?: unknown;
-  };
-  if (typeof versionFile.version !== "string" || capability.version !== versionFile.version) {
-    throw new Error("cursor-standards version does not match standards/cursor/version.json.");
-  }
 }
 
 function assertPackageVersions(manifest: CapabilityManifest, root: string): void {
@@ -361,7 +327,6 @@ function readDistribution(value: unknown, label: string, errors: string[]): Dist
     return distribution;
   }
   if (
-    value.mechanism === "file-sync" ||
     value.mechanism === "workflow-call" ||
     value.mechanism === "repository-workflow"
   ) {
@@ -420,7 +385,6 @@ function isRepository(directory: string): boolean {
   return (
     existsSync(path.join(directory, "capabilities", "manifest.json")) &&
     existsSync(path.join(directory, "framework.scope.json")) &&
-    existsSync(path.join(directory, "standards", "cursor", "version.json")) &&
     existsSync(path.join(directory, "packages", "dev-tools", "package.json"))
   );
 }

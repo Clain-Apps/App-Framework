@@ -4,10 +4,9 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
 import { parse } from "yaml";
-import { loadCapabilityManifest, readSourceCommit } from "../src/capabilities.js";
+import { loadCapabilityManifest } from "../src/capabilities.js";
 import { runSetupCli } from "../src/setup-cli.js";
 import { packageSetupStatus, renderDeployCaller, runSetup } from "../src/setup.js";
-import { syncCursorStandards } from "../src/standards.js";
 
 const root = path.resolve(import.meta.dirname, "../../..");
 
@@ -39,12 +38,6 @@ function listFiles(directory: string): string[] {
   return files.sort();
 }
 
-function ruleNames(): string[] {
-  return readdirSync(path.join(root, "standards/cursor/rules"))
-    .filter((name) => name.endsWith(".mdc"))
-    .sort();
-}
-
 describe("framework-setup", () => {
   it("lists implemented capabilities without reading an application", () => {
     const logs: string[] = [];
@@ -69,94 +62,31 @@ describe("framework-setup", () => {
 
       const applied = runSetup({ cwd });
       expect(applied.exitCode).toBe(0);
-      expect(applied.wrote).toBe(true);
+      expect(applied.wrote).toBe(false);
       expect(applied.lines).toEqual([
         "framework-setup",
         "  app-config  manual  https://github.com/Clain-Apps/App-Framework/releases/download/app-config-v0.1.0/app-framework-app-config-0.1.0.tgz is available. framework adopt installs it with the application's package manager. Setup leaves package.json unchanged.",
-        "  cursor-standards  write  .cursor/rules/framework version 1.0.0",
         "  deploy  pending  Run framework deploy enable to write .github/workflows/deploy.yml. Adoption does not deploy.",
-        "  dev-tools  manual  https://github.com/Clain-Apps/App-Framework/releases/download/dev-tools-v0.1.1/app-framework-dev-tools-0.1.1.tgz is available. framework adopt installs it with the application's package manager. Setup leaves package.json unchanged.",
+        "  dev-tools  manual  https://github.com/Clain-Apps/App-Framework/releases/download/dev-tools-v0.2.0/app-framework-dev-tools-0.2.0.tgz is available. framework adopt installs it with the application's package manager. Setup leaves package.json unchanged.",
         "  realtime  off",
         "  ui  manual  https://github.com/Clain-Apps/App-Framework/releases/download/ui-v0.2.0/app-framework-ui-0.2.0.tgz is available. framework adopt installs it with the application's package manager. Setup leaves package.json unchanged.",
       ]);
 
-      const rules = ruleNames().map((name) => `.cursor/rules/framework/${name}`);
-      expect(listFiles(cwd)).toEqual(
-        [".cursor/framework-standards.json", ...rules, ".cursor/rules/product.mdc", "README.md", "framework.config.json", "package.json", "src/app.ts"].sort(),
-      );
+      expect(listFiles(cwd)).toEqual([".cursor/rules/product.mdc", "README.md", "framework.config.json", "package.json", "src/app.ts"]);
       expect(readFileSync(path.join(cwd, "package.json"), "utf8")).toBe(manifestBefore);
       expect(readFileSync(path.join(cwd, "src", "app.ts"), "utf8")).toBe(sourceBefore);
       expect(readFileSync(path.join(cwd, ".cursor", "rules", "product.mdc"), "utf8")).toBe("product\n");
       expect(listFiles(cwd).some((file) => file.startsWith("packages/"))).toBe(false);
 
       expect(existsDirectory(path.join(cwd, ".github"))).toBe(false);
-      const pin = JSON.parse(readFileSync(path.join(cwd, ".cursor", "framework-standards.json"), "utf8")) as {
-        version: string;
-        source: string;
-        commit: string;
-      };
-      expect(pin.version).toBe("1.0.0");
-      expect(pin.source).toBe("standards/cursor/rules");
-      expect(pin.commit).toMatch(/^[0-9a-f]{40}$/);
 
       const again = runSetup({ cwd });
       expect(again.exitCode).toBe(0);
       expect(again.wrote).toBe(false);
-      expect(again.lines).toContain("  cursor-standards  unchanged  version 1.0.0");
       expect(again.lines).toContain(
         "  deploy  pending  Run framework deploy enable to write .github/workflows/deploy.yml. Adoption does not deploy.",
       );
       expect(again.lines.some((line) => line.includes("  write  ") || line.includes("  delete  "))).toBe(false);
-    } finally {
-      rmSync(cwd, { recursive: true, force: true });
-    }
-  });
-
-  it("copies the same standards as the shared sync function", () => {
-    const left = writeApp({
-      capabilities: {
-        "app-config": true,
-        ui: false,
-        "dev-tools": false,
-        "cursor-standards": true,
-      },
-    });
-    const right = mkdtempSync(path.join(tmpdir(), "framework-sync-"));
-    try {
-      expect(runSetup({ cwd: left }).exitCode).toBe(0);
-      syncCursorStandards(right);
-      for (const name of ruleNames()) {
-        expect(readFileSync(path.join(left, ".cursor", "rules", "framework", name))).toEqual(
-          readFileSync(path.join(right, ".cursor", "rules", "framework", name)),
-        );
-      }
-      expect(readFileSync(path.join(left, ".cursor", "framework-standards.json"), "utf8")).toBe(
-        readFileSync(path.join(right, ".cursor", "framework-standards.json"), "utf8"),
-      );
-      expect(existsDirectory(path.join(left, ".github"))).toBe(false);
-    } finally {
-      rmSync(left, { recursive: true, force: true });
-      rmSync(right, { recursive: true, force: true });
-    }
-  });
-
-  it("reports a stale framework rule in the plan and removes only that file when applied", () => {
-    const cwd = writeApp({
-      capabilities: { "app-config": true, "cursor-standards": true, ui: false, "dev-tools": false, deploy: false },
-    });
-    try {
-      mkdirSync(path.join(cwd, ".cursor", "rules", "framework", "notes"), { recursive: true });
-      writeFileSync(path.join(cwd, ".cursor", "rules", "framework", "stale.mdc"), "stale\n");
-      writeFileSync(path.join(cwd, ".cursor", "rules", "framework", "notes", "keep.txt"), "keep\n");
-
-      const planned = runSetup({ cwd, dryRun: true });
-      expect(planned.lines).toContain("  cursor-standards  delete  .cursor/rules/framework/stale.mdc");
-      expect(readFileSync(path.join(cwd, ".cursor", "rules", "framework", "stale.mdc"), "utf8")).toBe("stale\n");
-
-      expect(runSetup({ cwd }).exitCode).toBe(0);
-      expect(existsFile(path.join(cwd, ".cursor", "rules", "framework", "stale.mdc"))).toBe(false);
-      expect(readFileSync(path.join(cwd, ".cursor", "rules", "framework", "notes", "keep.txt"), "utf8")).toBe("keep\n");
-      expect(readFileSync(path.join(cwd, ".cursor", "rules", "product.mdc"), "utf8")).toBe("product\n");
     } finally {
       rmSync(cwd, { recursive: true, force: true });
     }
@@ -231,20 +161,6 @@ describe("framework-setup", () => {
     }
   });
 
-  it("checks for a standards update without writing", () => {
-    const cwd = writeApp({ workflowRef: "main" });
-    try {
-      const checked = runSetup({ cwd, check: true });
-      expect(checked.exitCode).toBe(0);
-      expect(checked.wrote).toBe(false);
-      expect(checked.lines[0]).toBe("framework-setup (check)");
-      expect(checked.lines).toContain("  cursor-standards  write  .cursor/rules/framework version 1.0.0");
-      expect(existsFile(path.join(cwd, ".cursor", "framework-standards.json"))).toBe(false);
-    } finally {
-      rmSync(cwd, { recursive: true, force: true });
-    }
-  });
-
   it("renders a caller without inputs and names a published package without installing it", () => {
     const rendered = renderDeployCaller({
       repository: "Clain-Apps/App-Framework",
@@ -280,20 +196,16 @@ describe("framework-setup", () => {
     });
   });
 
-  it("loads standards shipped inside the dev-tools package", () => {
+  it("loads the manifest shipped inside the dev-tools package", () => {
     const packed = mkdtempSync(path.join(tmpdir(), "framework-packed-"));
     try {
       const consumer = path.join(packed, "dist", "consumer");
-      mkdirSync(path.join(consumer, "standards", "cursor"), { recursive: true });
+      mkdirSync(consumer, { recursive: true });
       cpSync(path.join(root, "capabilities", "manifest.json"), path.join(consumer, "manifest.json"));
-      cpSync(path.join(root, "standards", "cursor"), path.join(consumer, "standards", "cursor"), { recursive: true });
-      const commit = "a".repeat(40);
-      writeFileSync(path.join(consumer, "source.json"), `${JSON.stringify({ commit }, null, 2)}\n`);
       const modulePath = path.join(packed, "dist", "fake.js");
       writeFileSync(modulePath, "");
       const loaded = loadCapabilityManifest(pathToFileURL(modulePath).href);
       expect(loaded.assets.mode).toBe("package");
-      expect(readSourceCommit(loaded.assets)).toBe(commit);
       expect(loaded.manifest.deployRoot).toBe("/all-apps");
     } finally {
       rmSync(packed, { recursive: true, force: true });
@@ -307,7 +219,6 @@ describe("framework-setup", () => {
       expect(result.exitCode).toBe(0);
       expect(result.lines).toContain("  deploy  off");
       expect(existsDirectory(path.join(cwd, ".github"))).toBe(false);
-      expect(existsFile(path.join(cwd, ".cursor", "framework-standards.json"))).toBe(true);
     } finally {
       rmSync(cwd, { recursive: true, force: true });
     }
@@ -323,13 +234,6 @@ describe("framework-setup", () => {
   });
 });
 
-function existsFile(file: string): boolean {
-  try {
-    return statSync(file).isFile();
-  } catch {
-    return false;
-  }
-}
 
 function existsDirectory(directory: string): boolean {
   try {

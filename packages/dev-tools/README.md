@@ -14,7 +14,7 @@ framework deploy enable --cwd <application>
 Install the GitHub Release file:
 
 ```bash
-pnpm add -D https://github.com/Clain-Apps/App-Framework/releases/download/dev-tools-v0.1.1/app-framework-dev-tools-0.1.1.tgz
+pnpm add -D https://github.com/Clain-Apps/App-Framework/releases/download/dev-tools-v0.2.0/app-framework-dev-tools-0.2.0.tgz
 ```
 
 The application-facing contract is [`docs/consumer-contract.md`](../../docs/consumer-contract.md).

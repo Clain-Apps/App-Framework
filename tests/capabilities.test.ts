@@ -30,7 +30,9 @@ describe("capability contract", () => {
       .slice(1)
       .filter((block) => /^- Status: implemented$/m.test(block))
       .map((block) => block.split("\n")[0]?.trim());
-    expect(loaded.manifest.capabilities.map((capability) => capability.catalogue).sort()).toEqual(implemented.sort());
+    // Development conventions reach every application, so they are not a module to switch on.
+    const modules = implemented.filter((name) => name !== "Development conventions");
+    expect(loaded.manifest.capabilities.map((capability) => capability.catalogue).sort()).toEqual(modules.sort());
     expect(loaded.manifest.repository).toBe("Clain-Apps/App-Framework");
     expect(loaded.manifest.templateRepository).toBe("Clain-Apps/App-Template");
     expect(loaded.manifest.deployRoot).toBe("/all-apps");

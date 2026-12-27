@@ -33,7 +33,7 @@ describe("installed framework package", () => {
       const bin = findBin([path.join(app, "node_modules", ".bin")], "framework");
       const modules = await runFile(bin, ["modules"], app);
       expect(modules.code, modules.stderr).toBe(0);
-      expect(modules.stdout).toContain("cursor-standards");
+      expect(modules.stdout).toContain("app-config");
       expect(modules.stdout.length).toBeGreaterThan(0);
 
       const usage = await runFile(bin, [], app);
@@ -50,7 +50,6 @@ describe("installed framework package", () => {
       expect(adopted.code, adopted.stderr || adopted.stdout).toBe(0);
       expect(adopted.stdout).toContain("unchanged");
       expect(existsSync(path.join(app, "framework.config.json"))).toBe(true);
-      expect(existsSync(path.join(app, ".cursor", "rules", "framework"))).toBe(true);
       expect(beforeAdopt).toContain("@app-framework/dev-tools");
       expect(JSON.parse(readFileSync(path.join(app, "package.json"), "utf8"))).toMatchObject({
         scripts: { framework: "framework" },
@@ -73,7 +72,7 @@ describe("installed framework package", () => {
       expect(viaBinLink.code, viaBinLink.stderr).toBe(0);
       expect(viaBinLink.stdout).toContain("framework modules");
       expect(viaCliLink.code, viaCliLink.stderr).toBe(0);
-      expect(viaCliLink.stdout).toContain("cursor-standards");
+      expect(viaCliLink.stdout).toContain("app-config");
 
       const globalInstall = await npm(
         ["install", "--global", "--prefix", globalPrefix, "--ignore-scripts", "--no-fund", "--no-audit", devTools],
@@ -83,12 +82,12 @@ describe("installed framework package", () => {
       const globalBin = findBin([globalPrefix, path.join(globalPrefix, "bin")], "framework");
       const globalRun = await runFile(globalBin, ["modules"], execDir);
       expect(globalRun.code, globalRun.stderr).toBe(0);
-      expect(globalRun.stdout).toContain("cursor-standards");
+      expect(globalRun.stdout).toContain("app-config");
 
       writeFileSync(path.join(execDir, "package.json"), `${JSON.stringify({ name: "exec-consumer", private: true })}\n`);
       const exec = await npm(["exec", "--yes", "--package", devTools, "--", "framework", "modules"], execDir);
       expect(exec.code, exec.stderr).toBe(0);
-      expect(exec.stdout).toContain("cursor-standards");
+      expect(exec.stdout).toContain("app-config");
     } finally {
       rmSync(scratch, { recursive: true, force: true });
       rmSync(app, { recursive: true, force: true });

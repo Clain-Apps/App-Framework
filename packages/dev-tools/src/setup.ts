@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { loadCapabilityManifest, type Capability, type CapabilityManifest, type LoadedManifest } from "./capabilities.js";
 import {
@@ -11,7 +11,6 @@ import {
   validateDeploySelection,
   type ConsumerConfig,
 } from "./config.js";
-import { applyStandards, planStandards } from "./standards.js";
 
 export { DEPLOY_CALLER_MARKER };
 
@@ -133,7 +132,6 @@ export function applyCapabilities(input: {
   if (errors.length > 0) return { lines: [], wrote: false, errors };
 
   const lines: ReportLine[] = [];
-  let wrote = false;
   const applicable = selectableCapabilities(input.loaded.manifest).sort((left, right) =>
     left.id.localeCompare(right.id),
   );
@@ -144,55 +142,23 @@ export function applyCapabilities(input: {
       continue;
     }
     const actionError = actionableError(capability);
-    if (actionError !== undefined) return { lines, wrote, errors: [actionError] };
+    if (actionError !== undefined) return { lines, wrote: false, errors: [actionError] };
     if (capability.distribution.mechanism === "npm") {
       if (input.reportPackages === false) continue;
       const status = packageSetupStatus(capability);
       lines.push({ capabilityId: capability.id, status: status.status, message: status.message });
       continue;
     }
-    if (capability.distribution.mechanism === "file-sync") {
-      const destDir = path.join(input.cwd, ".cursor", "rules", "framework");
-      if (existsSync(destDir) && !directoryReady(destDir)) {
-        lines.push({
-          capabilityId: capability.id,
-          status: "conflict",
-          message: ".cursor/rules/framework exists and is not a directory.",
-        });
-        continue;
-      }
-      const standards = planStandards(input.cwd, input.loaded.assets, capability.version);
-      lines.push({
-        capabilityId: capability.id,
-        status: standards.status,
-        message:
-          standards.status === "write"
-            ? `.cursor/rules/framework version ${capability.version}`
-            : `version ${capability.version}`,
-      });
-      for (const name of standards.deletes) {
-        lines.push({
-          capabilityId: capability.id,
-          status: "delete",
-          message: `.cursor/rules/framework/${name}`,
-        });
-      }
-      if (input.writing && standards.status === "write") {
-        applyStandards(standards);
-        wrote = true;
-      }
-      continue;
-    }
     if (capability.distribution.mechanism !== "workflow-call" || capability.id !== DEPLOY_CAPABILITY_ID) {
-      return { lines, wrote, errors: [`${capability.id} has no setup action.`] };
+      return { lines, wrote: false, errors: [`${capability.id} has no setup action.`] };
     }
     const workflowRef = input.config.workflowRef;
-    if (workflowRef === undefined) return { lines, wrote, errors: ["deploy requires workflowRef."] };
+    if (workflowRef === undefined) return { lines, wrote: false, errors: ["deploy requires workflowRef."] };
     const caller = planCaller(input.cwd, input.loaded.manifest.repository, workflowRef);
     lines.push({ capabilityId: capability.id, status: caller.status, message: caller.message });
   }
 
-  return { lines, wrote, errors: [] };
+  return { lines, wrote: false, errors: [] };
 }
 
 export function planCaller(
@@ -237,7 +203,6 @@ export function planCaller(
 
 function actionableError(capability: Capability): string | undefined {
   if (capability.distribution.mechanism === "npm") return undefined;
-  if (capability.distribution.mechanism === "file-sync" && capability.id === "cursor-standards") return undefined;
   if (capability.distribution.mechanism === "workflow-call" && capability.id === DEPLOY_CAPABILITY_ID) return undefined;
   return `${capability.id} has no setup action.`;
 }
@@ -272,14 +237,6 @@ function fail(header: string, message: string): SetupResult {
 
 function failAll(header: string, errors: readonly string[]): SetupResult {
   return { exitCode: 1, wrote: false, lines: [header, ...errors.map((message) => `  error  ${message}`)] };
-}
-
-function directoryReady(destDir: string): boolean {
-  try {
-    return statSync(destDir).isDirectory();
-  } catch {
-    return false;
-  }
 }
 
 function equivalentText(current: string | undefined, next: string): boolean {

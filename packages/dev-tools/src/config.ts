@@ -74,7 +74,6 @@ export function integrationDefaults(): ConsumerConfig {
   return {
     capabilities: {
       "app-config": true,
-      "cursor-standards": true,
       "dev-tools": true,
       ui: true,
     },

@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { loadCapabilityManifest, type LoadedManifest } from "./capabilities.js";
 import { installedPackageVersion, latestPackageVersions, type CheckOptions } from "./check.js";
@@ -11,7 +11,6 @@ import {
   type ConsumerConfig,
 } from "./config.js";
 import { planCaller } from "./setup.js";
-import { planStandards } from "./standards.js";
 
 export type DoctorStatus =
   | "not-integrated"
@@ -93,23 +92,6 @@ async function inspectSelection(
 ): Promise<void> {
   for (const capability of loaded.manifest.capabilities) {
     if (!selected.has(capability.id)) continue;
-    if (capability.distribution.mechanism === "file-sync" && capability.id === "cursor-standards") {
-      const destDir = path.join(cwd, ".cursor", "rules", "framework");
-      if (existsSync(destDir) && !statSync(destDir).isDirectory()) {
-        findings.push({ status: "conflict", message: ".cursor/rules/framework exists and is not a directory." });
-        continue;
-      }
-      const planned = planStandards(cwd, loaded.assets, capability.version);
-      if (planned.status === "write") {
-        findings.push({
-          status: "configuration-drift",
-          message: `cursor-standards ${capability.version} differs from the copied rules.`,
-        });
-      } else {
-        findings.push({ status: "integrated", message: `cursor-standards ${capability.version}` });
-      }
-      continue;
-    }
     if (capability.distribution.mechanism === "workflow-call" && capability.id === DEPLOY_CAPABILITY_ID) {
       if (config.workflowRef === undefined) continue;
       const caller = planCaller(cwd, loaded.manifest.repository, config.workflowRef);

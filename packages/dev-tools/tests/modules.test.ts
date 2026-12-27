@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
@@ -32,7 +32,7 @@ describe("framework modules", () => {
     try {
       writeFileSync(
         path.join(cwd, "framework.config.json"),
-        `${JSON.stringify({ capabilities: { "app-config": true, ui: false, "dev-tools": false, "cursor-standards": false } }, null, 2)}\n`,
+        `${JSON.stringify({ capabilities: { "app-config": true, ui: false, "dev-tools": false } }, null, 2)}\n`,
       );
       const result = await addModule({ cwd, module: "ui", dryRun: true });
       expect(result.exitCode).toBe(0);
@@ -55,31 +55,6 @@ describe("framework modules", () => {
       const deploy = await addModule({ cwd, module: "deploy-static" });
       expect(deploy.exitCode).toBe(1);
       expect(deploy.lines.join("\n")).toContain("deploy requires workflowRef");
-    } finally {
-      rmSync(cwd, { recursive: true, force: true });
-    }
-  });
-
-  it("adds an available file-sync module without rewriting application source", async () => {
-    const cwd = writeApp();
-    writeFileSync(
-      path.join(cwd, "framework.config.json"),
-      `${JSON.stringify({ capabilities: { "app-config": true, "cursor-standards": false, ui: false, "dev-tools": false } }, null, 2)}\n`,
-    );
-    try {
-      const dryRun = await addModule({ cwd, module: "cursor-standards", dryRun: true });
-      expect(dryRun.exitCode).toBe(0);
-      expect(dryRun.wrote).toBe(false);
-      expect(dryRun.lines.join("\n")).toContain("config  write");
-
-      const added = await addModule({ cwd, module: "cursor-standards" });
-      expect(added.exitCode).toBe(0);
-      expect(added.wrote).toBe(true);
-      const config = JSON.parse(readFileSync(path.join(cwd, "framework.config.json"), "utf8")) as {
-        capabilities: Record<string, boolean>;
-      };
-      expect(config.capabilities["cursor-standards"]).toBe(true);
-      expect(readFileSync(path.join(cwd, ".cursor", "framework-standards.json"), "utf8")).toContain("1.0.0");
     } finally {
       rmSync(cwd, { recursive: true, force: true });
     }
@@ -124,7 +99,6 @@ describe("framework modules", () => {
   it("routes the unified CLI to doctor, adopt, and modules", async () => {
     const logs: string[] = [];
     expect(await runFrameworkCli(["modules"], (line) => logs.push(line))).toBe(0);
-    expect(logs.join("\n")).toContain("cursor-standards");
 
     const cwd = writeApp();
     try {

@@ -13,4 +13,3 @@ export { runUpgrade } from "./upgrade.js";
 export { runFrameworkCli } from "./framework-cli.js";
 export { runDeployEnable } from "./deploy.js";
 export type { DeployEnableOptions } from "./deploy.js";
-export { syncCursorStandards } from "./standards.js";

@@ -60,9 +60,6 @@ describe("published build artifacts", () => {
     expect(packed).toContain("dist/bin/framework-setup.js");
     expect(packed).toContain("dist/index.d.ts");
     expect(packed).toContain("dist/consumer/manifest.json");
-    expect(packed).toContain("dist/consumer/source.json");
-    expect(packed).toContain("dist/consumer/standards/cursor/version.json");
-    expect(packed.some((file) => file.endsWith("/naming.mdc"))).toBe(true);
     expect(packed.some((file) => file.startsWith("src/") || file.startsWith("tests/"))).toBe(false);
 
     const cwd = await mkdtemp(path.join(tmpdir(), "framework-artifact-"));
@@ -112,12 +109,12 @@ describe("published build artifacts", () => {
 
     const listed = await runNode([path.join(packageDir, "dist/setup-cli.js"), "--list"]);
     expect(listed.code).toBe(0);
-    expect(listed.stdout).toContain("cursor-standards");
+    expect(listed.stdout).toContain("app-config");
     expect(listed.stdout).toContain("available");
 
     const modules = await runNode([path.join(packageDir, "dist/framework-cli.js"), "modules"]);
     expect(modules.code).toBe(0);
-    expect(modules.stdout).toContain("cursor-standards");
+    expect(modules.stdout).toContain("app-config");
   });
 
   it("ships the ui entry and tag stylesheet", async () => {

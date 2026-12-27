@@ -229,14 +229,14 @@ Use is **core** when every application of that kind should consider it, and **op
 
 ### Development conventions
 
-- Purpose: Shared guidance for naming, separation of concerns, TypeScript, code organisation, testing, and maintainability. Project-specific architecture stays in each application.
+- Purpose: One set of naming, organisation, separation, code style, testing and maintainability rules for every agent in every application.
 - Category: standard
-- Location: `standards/cursor/` (`version.json` and `rules/`). `framework adopt` and `framework upgrade` copy them. `scripts/sync-cursor-standards.mjs` is a compatibility shim for that copy.
+- Location: `standards/agents/`, pulled by `scripts/framework-sync.mjs`.
 - Status: implemented
 - Use: core
 - Priority: now
-- Adoption: `pnpm framework adopt` writes `.cursor/rules/framework/` and `.cursor/framework-standards.json` with the standards version and framework commit. A later version is a bump of `version.json`, `framework upgrade`, and a commit in the application. The copy replaces files directly inside `.cursor/rules/framework/` and leaves every other rule in place. `framework doctor` reports the installed version.
-- Dependencies: none. The standards are files in this repository, copied into the application. They are not an npm package.
+- Adoption: Applications created from App-Template have it. Others copy `scripts/framework-sync.mjs` and run it once.
+- Dependencies: none.
 
 ### Application deployment
 

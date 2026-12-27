@@ -58,7 +58,7 @@
       "purpose": "framework doctor, adopt, modules, add, upgrade, and deploy enable manage integration. framework-check and framework-setup remain aliases.",
       "location": "packages/dev-tools",
       "type": "core",
-      "version": "0.1.1",
+      "version": "0.2.0",
       "dependencies": [
         "semver"
       ],
@@ -75,7 +75,7 @@
         "status": "available",
         "packageName": "@app-framework/dev-tools",
         "dependencyField": "devDependencies",
-        "sourceUrl": "https://github.com/Clain-Apps/App-Framework/releases/download/dev-tools-v0.1.1/app-framework-dev-tools-0.1.1.tgz"
+        "sourceUrl": "https://github.com/Clain-Apps/App-Framework/releases/download/dev-tools-v0.2.0/app-framework-dev-tools-0.2.0.tgz"
       }
     },
     {
@@ -103,27 +103,6 @@
         "packageName": "@app-framework/realtime",
         "dependencyField": "dependencies",
         "sourceUrl": "https://github.com/Clain-Apps/App-Framework/releases/download/realtime-v0.1.0/app-framework-realtime-0.1.0.tgz"
-      }
-    },
-    {
-      "id": "cursor-standards",
-      "catalogue": "Development conventions",
-      "purpose": "Shared Cursor rules for naming, separation, TypeScript, organisation, testing, and maintainability.",
-      "location": "standards/cursor",
-      "type": "standard",
-      "version": "1.0.0",
-      "dependencies": [],
-      "configurationSchema": null,
-      "integration": "framework adopt and framework upgrade copy standards/cursor/rules into .cursor/rules/framework and write .cursor/framework-standards.json.",
-      "compatibility": {
-        "node": ">=22",
-        "notes": "Any JavaScript application. Rules outside .cursor/rules/framework stay in the application. The interface rule in this repository stays here."
-      },
-      "enablement": "default-enabled",
-      "selectable": true,
-      "distribution": {
-        "mechanism": "file-sync",
-        "status": "available"
       }
     },
     {
