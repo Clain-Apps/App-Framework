@@ -10,7 +10,7 @@ These rules come from App-Framework and apply to every Clain-Apps repository. Do
 
 ### Keeping the rules current
 
-- Before your first task in a session, run `node scripts/framework-sync.mjs`, unless a session-start hook already showed its result. Act on what it prints, and mention in your reply any update it applied or any decision it needs from the owner. Never accept a breaking update without the owner's yes.
+- The check for updates runs by itself on `pnpm dev`, `pnpm test`, each commit, and in Claude each message. Before your first task in a session, also run `node scripts/framework-sync.mjs`, unless a hook already showed its result. Act on what it prints, and mention in your reply any update it applied or any decision it needs from the owner. Never accept a breaking update without the owner's yes.
 - All agent instructions live in `AGENTS.md`. Do not add `CLAUDE.md`, Cursor rules or any other file for one agent. A `CLAUDE.md` stops Claude reading `AGENTS.md`.
 - A new or changed rule applies to code as you write or change it. Do not go back and rewrite existing code for it unless the owner asks.
 

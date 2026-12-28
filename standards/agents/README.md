@@ -18,6 +18,8 @@ it is written or changed, not to code that already exists.
 
 ## Add a repository that did not start from App-Template
 
-Copy `scripts/framework-sync.mjs` into it and run `node scripts/framework-sync.mjs`.
+Copy `scripts/framework-sync.mjs` into it and run `node scripts/framework-sync.mjs`. Then, so that
+ordinary work triggers the check, put `node scripts/framework-sync.mjs --quiet &&` in front of its
+`dev` and `test` scripts, and run the same command in its pre-commit hook.
 
 Dropping a file from `files` removes it from every repository on its next check.

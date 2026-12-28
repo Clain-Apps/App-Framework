@@ -4,7 +4,8 @@
 //   node scripts/framework-sync.mjs                     apply safe updates
 //   node scripts/framework-sync.mjs --accept-breaking   also apply a breaking update
 //   node scripts/framework-sync.mjs --overwrite         also replace files edited in this repository
-//   node scripts/framework-sync.mjs --hook              answer a Claude SessionStart hook
+//   node scripts/framework-sync.mjs --quiet             for commands and commits: speak only of news
+//   node scripts/framework-sync.mjs --hook <event>      answer a Claude Code hook
 //
 // Set FRAMEWORK_SOURCE to a local App-Framework folder to try changes before they are pushed.
 import { createHash } from "node:crypto";
@@ -222,17 +223,23 @@ function warnAboutHiddenRules(files) {
 
 // A hook answers in JSON so that Claude Code can show the owner a message of its own.
 function printReport({ owner, agent }) {
+  const hookEvent = readHookEvent();
+  // Commands and messages are frequent, so they stay silent until there is something to say.
+  const speaksOnlyOfNews = process.argv.includes("--quiet") || hookEvent === "UserPromptSubmit";
+  if (speaksOnlyOfNews && owner.length === 0) return;
   const everything = [...owner, ...agent].join("\n");
-  if (!process.argv.includes("--hook")) return console.log(everything);
+  if (hookEvent === undefined) return console.log(everything);
   console.log(
     JSON.stringify({
       ...(owner.length > 0 ? { systemMessage: owner.join("\n") } : {}),
-      hookSpecificOutput: {
-        hookEventName: "SessionStart",
-        additionalContext: everything,
-      },
+      hookSpecificOutput: { hookEventName: hookEvent, additionalContext: everything },
     }),
   );
+
+  function readHookEvent() {
+    const flag = process.argv.indexOf("--hook");
+    return flag === -1 ? undefined : (process.argv[flag + 1] ?? "SessionStart");
+  }
 }
 
 function readLocal(file) {
@@ -253,17 +260,22 @@ function isNewer(version, than) {
   return version.localeCompare(than, undefined, { numeric: true }) > 0;
 }
 
-try {
-  const report = await syncWithFramework({
-    acceptBreaking: process.argv.includes("--accept-breaking"),
-    overwrite: process.argv.includes("--overwrite"),
-  });
-  printReport(report);
-} catch (error) {
-  // Being offline must not stop the work.
-  const reason = error instanceof Error ? error.message : "unknown error";
-  printReport({
-    owner: [`Could not check App-Framework for updates (${reason}).`],
-    agent: ["Carry on, and tell the owner."],
-  });
+// A build server must test what was committed, so a command never updates files there.
+const isBuildServerCommand = process.argv.includes("--quiet") && Boolean(process.env.CI);
+
+if (!isBuildServerCommand) {
+  try {
+    const report = await syncWithFramework({
+      acceptBreaking: process.argv.includes("--accept-breaking"),
+      overwrite: process.argv.includes("--overwrite"),
+    });
+    printReport(report);
+  } catch (error) {
+    // Being offline must not stop the work.
+    const reason = error instanceof Error ? error.message : "unknown error";
+    printReport({
+      owner: [`Could not check App-Framework for updates (${reason}).`],
+      agent: ["Carry on, and tell the owner."],
+    });
+  }
 }

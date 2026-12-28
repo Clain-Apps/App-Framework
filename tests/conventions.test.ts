@@ -75,7 +75,7 @@ function sync(
     ["scripts/framework-sync.mjs", ...flags],
     {
       cwd: application,
-      env: { ...process.env, FRAMEWORK_SOURCE: framework },
+      env: { ...process.env, CI: "", FRAMEWORK_SOURCE: framework },
       encoding: "utf8",
     },
   );
@@ -222,6 +222,33 @@ describe("shared agent rules", () => {
       expect(answer.systemMessage).toContain(
         `UPDATED shared rules from ${release.version} to 98.0.0`,
       );
+    });
+  });
+
+  it("says nothing to a command until there is news", () => {
+    withFrameworkAndApplication((framework, application) => {
+      expect(sync(application, framework, "--quiet")).toBe("");
+      publish(framework, "A new safe rule.", false);
+      expect(sync(application, framework, "--quiet")).toContain(
+        "UPDATED shared rules",
+      );
+    });
+  });
+
+  it("flags an update on the message that comes after it was published", () => {
+    withFrameworkAndApplication((framework, application) => {
+      expect(sync(application, framework, "--hook", "UserPromptSubmit")).toBe(
+        "",
+      );
+      publish(framework, "A new safe rule.", false);
+      const answer = JSON.parse(
+        sync(application, framework, "--hook", "UserPromptSubmit"),
+      ) as {
+        systemMessage: string;
+        hookSpecificOutput: { hookEventName: string };
+      };
+      expect(answer.systemMessage).toContain("UPDATED shared rules");
+      expect(answer.hookSpecificOutput.hookEventName).toBe("UserPromptSubmit");
     });
   });
 });
