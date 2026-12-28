@@ -1,5 +1,5 @@
 {
-  "version": "1.1.0",
+  "version": "1.2.0",
   "files": [
     {
       "source": ".claude/settings.json",
@@ -11,6 +11,12 @@
     }
   ],
   "releases": [
+    {
+      "version": "1.2.0",
+      "breaking": false,
+      "summary": "Five repeated or obvious rules removed. React components stay at the top level of their file and leave logic to plain functions.",
+      "fingerprint": "5032ff57e36d1960"
+    },
     {
       "version": "1.1.0",
       "breaking": false,

@@ -17,7 +17,6 @@ Check every name and every new file against these two before finishing a change.
 
 ### Simplicity
 
-- Favour the simplest implementation that clearly expresses its purpose.
 - Do not add a layer that only passes things along, such as a wrapper, interface or factory with a single user. Avoid duplication and boilerplate.
 - Reuse existing patterns, components, utilities and design tokens before creating new ones.
 - Change as little as does the job. Do not refactor nearby code in the same change, but tell the owner what you noticed that is worth fixing.
@@ -30,6 +29,7 @@ Check every name and every new file against these two before finishing a change.
 - Use named function declarations for top-level definitions, not arrow functions assigned to variables.
 - Move a block of logic into a named function when the name explains something the code does not.
 - Put a function that has one caller inside that caller. Being inside shows that nothing else can call it, and keeps the top level of a file to its main functions, so a reader knows where to start and drills down from there.
+- React components are the exception: declare each one at the top level of its file. A component declared inside another is rebuilt on every render and loses its state.
 - When a second caller needs it, move it out only as far as the closest place both can reach.
 - Use named exports. Use a default export only where the framework requires it.
 
@@ -44,16 +44,14 @@ Check every name and every new file against these two before finishing a change.
 
 ### Organisation
 
-- Organise code by feature and responsibility, with a predictable folder structure.
 - Do not add `utils` or `helpers` folders for unrelated functions.
 - Split a file when a second responsibility appears, not before.
 - Give a module one file that other code imports from. Do not import the files behind it.
-- Do not edit or import generated output.
-- Follow the repository's existing architecture and conventions.
 
 ### Separation of concerns
 
 - Code that draws a screen or reads what someone sent does not also talk to a database, the network or secret files.
+- Keep React components thin: they show what they are given and pass on what the person did. Put calculations and decisions in plain functions outside the component.
 - Check a value where it first arrives, so the code that applies the application's rules can trust it.
 - Put an outside service or library (a database, a queue, the file system) behind a function named for what the application needs from it.
 - Keep rules for one application out of shared modules.
@@ -68,7 +66,6 @@ Check every name and every new file against these two before finishing a change.
 ### Styling
 
 - Keep component styles next to their feature.
-- Use the repository's shared styling conventions and design tokens for common visual elements.
 
 ### Testing
 
