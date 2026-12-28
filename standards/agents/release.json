@@ -1,5 +1,5 @@
 {
-  "version": "1.4.0",
+  "version": "1.4.1",
   "files": [
     {
       "source": ".claude/settings.json",
@@ -11,6 +11,12 @@
     }
   ],
   "releases": [
+    {
+      "version": "1.4.1",
+      "breaking": false,
+      "summary": "The module table is laid out as formatters leave it, so a commit no longer reads as an edit to the shared rules.",
+      "fingerprint": "1bd1b0a253c4f2a1"
+    },
     {
       "version": "1.4.0",
       "breaking": false,

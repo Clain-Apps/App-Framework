@@ -146,6 +146,14 @@ describe("shared agent rules", () => {
     }
   });
 
+  // Application repositories format AGENTS.md on commit, and a changed block reads as their edit.
+  it("lines up its table columns, so that a formatter leaves the rules alone", () => {
+    const tableRows = read(root, "standards/agents/rules.md")
+      .split("\n")
+      .filter((line) => line.startsWith("|"));
+    expect(new Set(tableRows.map((row) => row.length)).size).toBeLessThanOrEqual(1);
+  });
+
   it("adds the rules without removing the application's own instructions", () => {
     withFrameworkAndApplication((framework, application) => {
       expect(read(application, "AGENTS.md")).toContain("## Shared rules");

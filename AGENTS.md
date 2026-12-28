@@ -87,14 +87,15 @@ Check every name and every new file against these two before finishing a change.
 - The Framework already solves the needs below. When an application has one, use that module: do not write your own or pick another library.
 - Use a Framework module only when `framework.config.json` marks it on. To use one that is off, turn it on, follow its README in App-Framework, and tell the owner.
 
-| Need | Module |
-| --- | --- |
-| Keeping anything: a database, saved progress, user records | `database`: PostgreSQL through Prisma |
-| Live updates between browser and server | `realtime`: Socket.IO |
-| Typed environment values | `app-config` |
-| Shared interface elements, unless the application has its own look | `ui` |
-| Putting the application online | `deploy` |
-| Checking and updating installed modules | `dev-tools` |
+| Need                                                               | Module                                |
+| ------------------------------------------------------------------ | ------------------------------------- |
+| Keeping anything: a database, saved progress, user records         | `database`: PostgreSQL through Prisma |
+| Live updates between browser and server                            | `realtime`: Socket.IO                 |
+| Typed environment values                                           | `app-config`                          |
+| Shared interface elements, unless the application has its own look | `ui`                                  |
+| Putting the application online                                     | `deploy`                              |
+| Checking and updating installed modules                            | `dev-tools`                           |
+
 - A change to shared code that forces applications to change needs a new version and a note saying what they must change.
 
 <!-- END:framework-rules -->
