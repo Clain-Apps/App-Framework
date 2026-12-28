@@ -18,3 +18,5 @@ repository has to move, rename or remove something.
 ## Add a repository that did not start from App-Template
 
 Copy `scripts/framework-sync.mjs` into it and run `node scripts/framework-sync.mjs`.
+
+Dropping a file from `files` removes it from every repository on its next check.

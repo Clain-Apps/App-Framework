@@ -4,10 +4,11 @@
 //   node scripts/framework-sync.mjs                     apply safe updates
 //   node scripts/framework-sync.mjs --accept-breaking   also apply a breaking update
 //   node scripts/framework-sync.mjs --overwrite         also replace files edited in this repository
+//   node scripts/framework-sync.mjs --hook              answer a Claude SessionStart hook
 //
 // Set FRAMEWORK_SOURCE to a local App-Framework folder to try changes before they are pushed.
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
@@ -19,6 +20,8 @@ const RECORD_FILE = "framework.lock.json";
 const RULES_TARGET = "AGENTS.md";
 const BLOCK_START = "<!-- BEGIN:framework-rules -->";
 const BLOCK_END = "<!-- END:framework-rules -->";
+// Claude reads AGENTS.md only when none of these exist.
+const FILES_THAT_HIDE_RULES = ["CLAUDE.md", ".claude/CLAUDE.md", "CLAUDE.local.md"];
 
 const repositoryRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -33,14 +36,21 @@ async function syncWithFramework({ acceptBreaking, overwrite }) {
     return reportBreakingUpdate(record.version, release.version, pending);
   }
 
-  const updates = await planUpdates(source, release.files);
+  const updates = [
+    ...(await planUpdates(source, release.files)),
+    ...planRemovals(release.files, record),
+  ];
   const edited = updates.filter((update) => isEditedHere(update, record));
   if (edited.length > 0 && !overwrite) return reportEditedFiles(edited, release.version);
 
   const changed = updates.filter((update) => update.current !== update.next);
   for (const update of changed) writeUpdate(update);
   writeRecord(release.version, updates);
-  return reportApplied(record.version, release.version, pending, changed);
+  const report = reportApplied(record.version, release.version, pending, changed);
+  return {
+    ...report,
+    owner: [...report.owner, ...warnAboutHiddenRules(release.files)],
+  };
 }
 
 function chooseSource() {
@@ -85,6 +95,23 @@ async function planUpdates(source, files) {
   return updates;
 }
 
+// A file the framework once wrote and no longer lists is removed from the repository.
+function planRemovals(files, record) {
+  const kept = new Set([RULES_TARGET, ...files.map((file) => file.target)]);
+  return Object.keys(record.files)
+    .filter((target) => !kept.has(target))
+    .map((target) => {
+      const current = readLocal(target);
+      return {
+        target,
+        current,
+        next: undefined,
+        managedCurrent: current,
+        managedNext: undefined,
+      };
+    });
+}
+
 function placeBlock(document, rules) {
   const block = `${BLOCK_START}\n\n${rules.trim()}\n\n${BLOCK_END}`;
   if (document === undefined) return `# Agent instructions\n\n${block}\n`;
@@ -115,6 +142,7 @@ function isEditedHere(update, record) {
 
 function writeUpdate(update) {
   const file = path.join(repositoryRoot, update.target);
+  if (update.next === undefined) return rmSync(file);
   mkdirSync(path.dirname(file), { recursive: true });
   writeFileSync(file, update.next);
 }
@@ -126,42 +154,85 @@ function readRecord() {
 
 function writeRecord(version, updates) {
   const files = Object.fromEntries(
-    updates.map((update) => [update.target, fingerprint(update.managedNext)]),
+    updates
+      .filter((update) => update.managedNext !== undefined)
+      .map((update) => [update.target, fingerprint(update.managedNext)]),
   );
   const text = `${JSON.stringify({ version, files }, null, 2)}\n`;
   if (readLocal(RECORD_FILE) !== text) writeFileSync(path.join(repositoryRoot, RECORD_FILE), text);
 }
 
+// Each report separates what the owner should see from what the agent should do about it.
 function reportApplied(previousVersion, version, pending, changed) {
-  if (changed.length === 0) return [`Shared rules are up to date (${version}).`];
-  return [
-    `UPDATED shared rules from ${previousVersion ?? "nothing"} to ${version}.`,
-    ...pending.map((entry) => `  ${entry.version}: ${entry.summary}`),
-    `Files changed: ${changed.map((update) => update.target).join(", ")}`,
-    "Tell the owner about this update in your reply. Read the new AGENTS.md before carrying on,",
-    "and commit these files separately from your other work.",
-  ];
+  if (changed.length === 0) {
+    return { owner: [], agent: [`Shared rules are up to date (${version}).`] };
+  }
+  return {
+    owner: [
+      `UPDATED shared rules from ${previousVersion ?? "nothing"} to ${version}.`,
+      ...pending.map((entry) => `  ${entry.version}: ${entry.summary}`),
+      `Files changed: ${changed.map(describeChange).join(", ")}`,
+    ],
+    agent: [
+      "Tell the owner about this update in your reply. Read the new AGENTS.md before carrying on,",
+      "and commit these files separately from your other work.",
+    ],
+  };
+
+  function describeChange(update) {
+    return update.next === undefined ? `${update.target} (removed)` : update.target;
+  }
 }
 
 function reportBreakingUpdate(previousVersion, version, pending) {
-  return [
-    `BREAKING App-Framework update waiting: ${previousVersion} to ${version}. Nothing was changed.`,
-    ...pending.flatMap((entry) => [
-      `  ${entry.version}${entry.breaking ? " (breaking)" : ""}: ${entry.summary}`,
-      ...(entry.migration ? [`    This repository must: ${entry.migration}`] : []),
-    ]),
-    "In your reply, explain this to the owner, say what would conflict here, and ask whether to",
-    "update. Only after a yes: node scripts/framework-sync.mjs --accept-breaking",
-  ];
+  return {
+    owner: [
+      `BREAKING App-Framework update waiting: ${previousVersion} to ${version}. Nothing was changed.`,
+      ...pending.flatMap((entry) => [
+        `  ${entry.version}${entry.breaking ? " (breaking)" : ""}: ${entry.summary}`,
+        ...(entry.migration ? [`    This repository must: ${entry.migration}`] : []),
+      ]),
+    ],
+    agent: [
+      "In your reply, explain this to the owner, say what would conflict here, and ask whether to",
+      "update. Only after a yes: node scripts/framework-sync.mjs --accept-breaking",
+    ],
+  };
 }
 
 function reportEditedFiles(edited, version) {
-  return [
-    `App-Framework ${version} was NOT applied: these were edited in this repository:`,
-    ...edited.map((update) => `  ${update.target}`),
-    "Show the owner the difference and ask whether to keep the edit (move it to App-Framework, or",
-    "outside the managed block) or replace it: node scripts/framework-sync.mjs --overwrite",
-  ];
+  return {
+    owner: [
+      `App-Framework ${version} was NOT applied: these were edited in this repository:`,
+      ...edited.map((update) => `  ${update.target}`),
+    ],
+    agent: [
+      "Show the owner the difference and ask whether to keep the edit (move it to App-Framework, or",
+      "outside the managed block) or replace it: node scripts/framework-sync.mjs --overwrite",
+    ],
+  };
+}
+
+function warnAboutHiddenRules(files) {
+  const managed = new Set(files.map((file) => file.target));
+  return FILES_THAT_HIDE_RULES.filter(
+    (file) => !managed.has(file) && existsSync(path.join(repositoryRoot, file)),
+  ).map((file) => `${file} stops Claude reading AGENTS.md. Move its rules there and delete it.`);
+}
+
+// A hook answers in JSON so that Claude Code can show the owner a message of its own.
+function printReport({ owner, agent }) {
+  const everything = [...owner, ...agent].join("\n");
+  if (!process.argv.includes("--hook")) return console.log(everything);
+  console.log(
+    JSON.stringify({
+      ...(owner.length > 0 ? { systemMessage: owner.join("\n") } : {}),
+      hookSpecificOutput: {
+        hookEventName: "SessionStart",
+        additionalContext: everything,
+      },
+    }),
+  );
 }
 
 function readLocal(file) {
@@ -183,13 +254,16 @@ function isNewer(version, than) {
 }
 
 try {
-  const lines = await syncWithFramework({
+  const report = await syncWithFramework({
     acceptBreaking: process.argv.includes("--accept-breaking"),
     overwrite: process.argv.includes("--overwrite"),
   });
-  console.log(lines.join("\n"));
+  printReport(report);
 } catch (error) {
   // Being offline must not stop the work.
   const reason = error instanceof Error ? error.message : "unknown error";
-  console.log(`Could not check App-Framework for updates (${reason}). Carry on, and say so.`);
+  printReport({
+    owner: [`Could not check App-Framework for updates (${reason}).`],
+    agent: ["Carry on, and tell the owner."],
+  });
 }

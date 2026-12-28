@@ -10,7 +10,7 @@
       "version": "1.0.0",
       "breaking": false,
       "summary": "Shared rules now live in AGENTS.md for every agent, kept current by scripts/framework-sync.mjs.",
-      "fingerprint": "5f395f0b2e8c851d"
+      "fingerprint": "d4f8cbf75a9f1972"
     }
   ]
 }
