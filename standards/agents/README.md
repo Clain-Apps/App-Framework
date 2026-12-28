@@ -1,7 +1,7 @@
 # Shared agent rules
 
 `rules.md` is the one copy of the rules every Clain-Apps repository follows. Each repository holds a
-synced copy inside the marked block of its `AGENTS.md`, which Claude, Codex, Grok and Cursor read.
+synced copy inside the marked block of its `AGENTS.md`, the only instruction file: there is no `CLAUDE.md` or other file for one agent.
 
 ## Publish a change
 
@@ -12,8 +12,9 @@ synced copy inside the marked block of its `AGENTS.md`, which Claude, Codex, Gro
 3. Run `pnpm test`. It prints the fingerprint to record if the content changed.
 4. Run `node scripts/framework-sync.mjs` to refresh this repository, then push to `main`.
 
-A change is breaking when code that followed the old rules now breaks the new ones, or when a
-repository has to move, rename or remove something.
+A change is breaking when a repository has to change something now to keep working, and the sync
+cannot make that change itself. A new or changed coding rule is not breaking: it applies to code as
+it is written or changed, not to code that already exists.
 
 ## Add a repository that did not start from App-Template
 

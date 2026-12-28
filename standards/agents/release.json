@@ -1,11 +1,22 @@
 {
-  "version": "1.0.0",
+  "version": "1.1.0",
   "files": [
-    { "source": "CLAUDE.md", "target": "CLAUDE.md" },
-    { "source": ".claude/settings.json", "target": ".claude/settings.json" },
-    { "source": "scripts/framework-sync.mjs", "target": "scripts/framework-sync.mjs" }
+    {
+      "source": ".claude/settings.json",
+      "target": ".claude/settings.json"
+    },
+    {
+      "source": "scripts/framework-sync.mjs",
+      "target": "scripts/framework-sync.mjs"
+    }
   ],
   "releases": [
+    {
+      "version": "1.1.0",
+      "breaking": false,
+      "summary": "CLAUDE.md is gone, so AGENTS.md is the only instruction file. Single-caller functions now go inside their caller, and the rules are in plainer words.",
+      "fingerprint": "1e550e63401d4552"
+    },
     {
       "version": "1.0.0",
       "breaking": false,

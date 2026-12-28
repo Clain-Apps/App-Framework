@@ -91,7 +91,7 @@ function publish(framework: string, rule: string, breaking: boolean): void {
   const next = JSON.parse(
     read(framework, "standards/agents/release.json"),
   ) as ReleaseFile;
-  const version = breaking ? "2.0.0" : "1.1.0";
+  const version = breaking ? "99.0.0" : "98.0.0";
   next.releases.unshift({ version, breaking, migration: "Rename things." });
   next.version = version;
   writeFileSync(
@@ -148,7 +148,7 @@ describe("shared agent rules", () => {
     withFrameworkAndApplication((framework, application) => {
       publish(framework, "A new safe rule.", false);
       expect(sync(application, framework)).toContain(
-        "UPDATED shared rules from 1.0.0 to 1.1.0",
+        `UPDATED shared rules from ${release.version} to 98.0.0`,
       );
       expect(read(application, "AGENTS.md")).toContain("A new safe rule.");
     });
@@ -220,7 +220,7 @@ describe("shared agent rules", () => {
         sync(application, framework, "--hook"),
       ) as Record<string, string>;
       expect(answer.systemMessage).toContain(
-        "UPDATED shared rules from 1.0.0 to 1.1.0",
+        `UPDATED shared rules from ${release.version} to 98.0.0`,
       );
     });
   });
