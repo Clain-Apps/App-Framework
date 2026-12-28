@@ -10,6 +10,7 @@ List every implemented module as on or off:
 {
   "capabilities": {
     "app-config": true,
+    "database": false,
     "deploy": true,
     "dev-tools": false,
     "realtime": false,
@@ -30,9 +31,10 @@ pnpm add https://github.com/Clain-Apps/App-Framework/releases/download/app-confi
 pnpm add https://github.com/Clain-Apps/App-Framework/releases/download/ui-v0.2.0/app-framework-ui-0.2.0.tgz
 pnpm add -D https://github.com/Clain-Apps/App-Framework/releases/download/dev-tools-v0.2.0/app-framework-dev-tools-0.2.0.tgz
 pnpm add https://github.com/Clain-Apps/App-Framework/releases/download/realtime-v0.1.0/app-framework-realtime-0.1.0.tgz
+pnpm add https://github.com/Clain-Apps/App-Framework/releases/download/database-v0.1.0/app-framework-database-0.1.0.tgz @prisma/client@7
 ```
 
-`realtime` also changes the `dev` and `start` scripts to `realtime-server dev` and `realtime-server start`. Its README shows the rest of the integration.
+`realtime` also changes the `dev` and `start` scripts to `realtime-server dev` and `realtime-server start`. Its README shows the rest of the integration. `database` also needs `prisma` and a few files, listed in its README.
 
 A published release is never replaced. Bump the package version to publish a change.
 
@@ -86,5 +88,6 @@ jobs:
 | Home | `https://clain.au` redirects to `https://apphub.clain.au` |
 | Server app | `package.json` has a `start` script and must listen on `PORT` |
 | Static site | No `start` script. Serve `out/`, `dist/`, or `build/` |
+| Database | A server app that depends on `@app-framework/database` gets its own PostgreSQL database, `DATABASE_URL`, migrations and nightly backups |
 
 The application must be public while `VPS_SSH_KEY` is limited to public repositories. The shared workflow skips App-Framework. App-Template deploys like any other application so AppHub can open the starter demo.

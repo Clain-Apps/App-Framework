@@ -18,6 +18,7 @@ describe("package boundaries", () => {
     const tools = readJson("packages/dev-tools/package.json");
     const ui = readJson("packages/ui/package.json");
     const realtime = readJson("packages/realtime/package.json");
+    const database = readJson("packages/database/package.json");
     const changesets = readJson(".changeset/config.json");
     const npmScope = scope.npmScope;
 
@@ -30,6 +31,9 @@ describe("package boundaries", () => {
     expect(realtime.bin).toEqual({ "realtime-server": "./dist/bin/realtime-server.js" });
     expect(realtime.dependencies).toEqual({ "socket.io": expect.any(String), "socket.io-client": expect.any(String) });
     expect(realtime.peerDependencies).toEqual({ next: expect.any(String) });
+    expect(database.name).toBe(`${String(npmScope)}/database`);
+    expect(Object.keys(database.exports as object)).toEqual(["."]);
+    expect(database.dependencies).toEqual({ "@prisma/adapter-pg": expect.any(String) });
     expect(Object.keys(config.exports as object)).toEqual(["."]);
     expect(Object.keys(tools.exports as object)).toEqual(["."]);
     expect(ui.exports).toEqual({
@@ -60,6 +64,7 @@ describe("package boundaries", () => {
       expect(tools.private).toBe(true);
       expect(ui.private).toBe(true);
       expect(realtime.private).toBe(true);
+      expect(database.private).toBe(true);
       expect(changesets.access).toBe("restricted");
     }
   });

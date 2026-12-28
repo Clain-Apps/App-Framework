@@ -60,6 +60,17 @@ Use is **core** when every application of that kind should consider it, and **op
 - Adoption: After publication, run `npm exec --yes --package=@app-framework/dev-tools -- framework adopt`. The report names unpublished packages and does not add them. A local checkout is for Framework contributors, not for applications.
 - Dependencies: `semver`
 
+### Database integration
+
+- Purpose: One PostgreSQL database per application through Prisma: the client, a local server for development, and on deploy the database, its migrations and nightly backups. Schema, data and queries stay in the application.
+- Category: package
+- Location: `packages/database` (`@app-framework/database`, command `app-database`) and `.github/workflows/deploy.yml`
+- Status: implemented
+- Use: optional
+- Priority: now
+- Adoption: Install the GitHub Release file with Prisma 7, then follow the package README.
+- Dependencies: PostgreSQL and Prisma
+
 ### Lint and TypeScript presets
 
 - Purpose: Share lint, TypeScript, and formatting configuration when the same preset is being copied. A template file is enough until that copy exists.
@@ -70,17 +81,6 @@ Use is **core** when every application of that kind should consider it, and **op
 - Priority: next
 - Adoption: None until a package is published. Do not hide an application's compiler constraints inside a preset.
 - Dependencies: none
-
-### Database integration
-
-- Purpose: Connection lifecycle, validation, migrations, and diagnostics around an established database client. Schema and data stay in the application. This will not be an ORM or a database engine, and unlike databases do not share one package.
-- Category: package
-- Location: no package yet
-- Status: proposed
-- Use: optional
-- Priority: next
-- Adoption: None until a package exists. Add it only when two applications would otherwise copy the same client setup.
-- Dependencies: an established database client chosen by the application
 
 ### Identity and access
 

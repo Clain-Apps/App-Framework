@@ -66,6 +66,7 @@ describe("framework-setup", () => {
       expect(applied.lines).toEqual([
         "framework-setup",
         "  app-config  manual  https://github.com/Clain-Apps/App-Framework/releases/download/app-config-v0.1.0/app-framework-app-config-0.1.0.tgz is available. framework adopt installs it with the application's package manager. Setup leaves package.json unchanged.",
+        "  database  off",
         "  deploy  pending  Run framework deploy enable to write .github/workflows/deploy.yml. Adoption does not deploy.",
         "  dev-tools  manual  https://github.com/Clain-Apps/App-Framework/releases/download/dev-tools-v0.2.0/app-framework-dev-tools-0.2.0.tgz is available. framework adopt installs it with the application's package manager. Setup leaves package.json unchanged.",
         "  realtime  off",

@@ -14,6 +14,7 @@ Shared packages, agent rules, and the deploy workflow for Clain-Apps application
 | `ui` | Shared interface elements | GitHub Release file |
 | `dev-tools` | `framework` CLI | GitHub Release file |
 | `realtime` | Socket.IO on the same port as Next.js. Opt-in | GitHub Release file |
+| `database` | PostgreSQL through Prisma: client, local server, migrations and backups. Opt-in | GitHub Release file |
 | `deploy` | Shared deploy workflow | `workflowRef: "main"` |
 
 Packages are published as GitHub Release files by `.github/workflows/packages.yml`. The npm registry is unused.

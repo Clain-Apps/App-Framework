@@ -136,6 +136,16 @@ describe("shared agent rules", () => {
     );
   });
 
+  it("tells agents about every module an application can use", () => {
+    const manifest = JSON.parse(read(root, "capabilities/manifest.json")) as {
+      capabilities: { id: string; selectable: boolean }[];
+    };
+    const rules = read(root, "standards/agents/rules.md");
+    for (const { id } of manifest.capabilities.filter((capability) => capability.selectable)) {
+      expect(rules).toContain(`| \`${id}\``);
+    }
+  });
+
   it("adds the rules without removing the application's own instructions", () => {
     withFrameworkAndApplication((framework, application) => {
       expect(read(application, "AGENTS.md")).toContain("## Shared rules");

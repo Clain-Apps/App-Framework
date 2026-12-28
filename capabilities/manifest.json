@@ -106,6 +106,32 @@
       }
     },
     {
+      "id": "database",
+      "catalogue": "Database integration",
+      "purpose": "The application's PostgreSQL database through Prisma: one client, a local server for development, and on deploy its own database, migrations and nightly backups.",
+      "location": "packages/database",
+      "type": "optional",
+      "version": "0.1.0",
+      "dependencies": [
+        "@prisma/adapter-pg"
+      ],
+      "configurationSchema": null,
+      "integration": "Install the GitHub Release file with prisma and @prisma/client. Run prisma generate before next build, and call connectDatabase from one server module. The package README shows each file.",
+      "compatibility": {
+        "node": ">=22",
+        "notes": "Opt-in. Prisma 7. The application must run as a server app with a start script, not a static export."
+      },
+      "enablement": "opt-in",
+      "selectable": true,
+      "distribution": {
+        "mechanism": "npm",
+        "status": "available",
+        "packageName": "@app-framework/database",
+        "dependencyField": "dependencies",
+        "sourceUrl": "https://github.com/Clain-Apps/App-Framework/releases/download/database-v0.1.0/app-framework-database-0.1.0.tgz"
+      }
+    },
+    {
       "id": "deploy",
       "catalogue": "Application deployment",
       "purpose": "Build the application, sync it into /all-apps/<app-name>/, run it when it has a start script, and serve it at https://<app-name>.clain.au. https://clain.au redirects to https://apphub.clain.au.",

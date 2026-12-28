@@ -1,5 +1,5 @@
 {
-  "version": "1.3.0",
+  "version": "1.4.0",
   "files": [
     {
       "source": ".claude/settings.json",
@@ -11,6 +11,12 @@
     }
   ],
   "releases": [
+    {
+      "version": "1.4.0",
+      "breaking": false,
+      "summary": "Agents use the Framework modules for needs it already solves, including the new database module (PostgreSQL through Prisma).",
+      "fingerprint": "bd36eef4250e2627"
+    },
     {
       "version": "1.3.0",
       "breaking": false,

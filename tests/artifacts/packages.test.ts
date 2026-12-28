@@ -131,6 +131,22 @@ describe("published build artifacts", () => {
     expect(packed.some((file) => file.startsWith("src/") || file.startsWith("tests/"))).toBe(false);
   });
 
+  it("ships the database entry and the app-database command", async () => {
+    const packageDir = path.join(root, "packages/database");
+    const declaration = await readFile(path.join(packageDir, "dist/index.d.ts"), "utf8");
+    expect(declaration).toContain("connectDatabase");
+
+    const packed = await packFiles(packageDir);
+    expect(packed).toContain("dist/index.js");
+    expect(packed).toContain("dist/local-database.js");
+    expect(packed).toContain("dist/bin/app-database.js");
+    expect(packed.some((file) => file.startsWith("src/") || file.startsWith("tests/"))).toBe(false);
+
+    const usage = await runNode([path.join(packageDir, "dist/bin/app-database.js")]);
+    expect(usage.code).toBe(1);
+    expect(usage.stderr).toContain("app-database start");
+  });
+
   it("ships the realtime entries and the realtime-server command", async () => {
     const packageDir = path.join(root, "packages/realtime");
     const serverDeclaration = await readFile(path.join(packageDir, "dist/server.d.ts"), "utf8");

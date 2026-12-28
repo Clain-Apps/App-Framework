@@ -36,6 +36,14 @@ describe("application deployment workflow", () => {
     expect(workflow).toContain("GITHUB_REPOSITORY#*/");
   });
 
+  it("gives only an app that uses the database package a database, backed up before migrating", () => {
+    expect(workflow).toContain('dependencies?.["@app-framework/database"]');
+    expect(workflow).toContain('if [[ "${APP_USES_DATABASE}" == "true" ]]; then');
+    const backup = workflow.indexOf('/usr/local/bin/app-databases-backup "${APP_NAME}"');
+    expect(backup).toBeGreaterThan(-1);
+    expect(workflow.indexOf("prisma migrate deploy")).toBeGreaterThan(backup);
+  });
+
   it("runs server apps on PORT and routes every app through Caddy", () => {
     expect(workflow).toContain("Environment=PORT=");
     expect(workflow).toContain("npm start");

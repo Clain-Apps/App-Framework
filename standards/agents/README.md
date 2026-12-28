@@ -5,7 +5,8 @@ synced copy inside the marked block of its `AGENTS.md`, the only instruction fil
 
 ## Publish a change
 
-1. Edit `rules.md`, or a file listed under `files` in `release.json`.
+1. Edit `rules.md`, or a file listed under `files` in `release.json`. A new module goes in the
+   table of needs in `rules.md`, so that agents use it. A test fails until it does.
 2. Add a release to the top of `releases` in `release.json` and set `version` to match.
    - `breaking: false` is applied by each repository on its own, and reported.
    - `breaking: true` waits for the owner's yes. Add `migration`: what a repository must change.
